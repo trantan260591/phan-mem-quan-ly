@@ -107,16 +107,43 @@ function tachNha(dc) {
 }
 /* Địa chỉ ở trong hay ngoài khu phố? Trả 'ngoai', 'trong', hoặc '' khi không chắc.
    Cài đặt duongKP ghi từng đường, có thể kèm bên chẵn lẻ, số bắt đầu, và số cũ bắt đầu: "Đường A chẵn từ 386, Đường B lẻ từ 1351 số cũ từ 1329, Đường C".
+   - Có bản đồ thì tra số nhà trên bản đồ trước, không thấy mới xét theo số bắt đầu.
    - Đường không giống đường nào của khu phố (kể cả gõ sai một, hai chữ): ngoài. Riêng Nguyễn Văn Lượng không kết luận vì giấy tờ cũ ghi lẫn với Thống Nhất.
    - Số ngay trước số bắt đầu: ngoài, trừ khi có thể là số cũ. Số nhỏ hơn một nửa là kiểu số cũ theo hẻm nên không kết luận. */
 const saiChu = (a, b) => { let d = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const e = [i]; for (let j = 1; j <= b.length; j++) e[j] = Math.min(d[j] + 1, e[j - 1] + 1, d[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); d = e; } return d[b.length]; };
 const DUONG_CU = 'Quang Trung, Phan Văn Trị, Thống Nhất'; // cách ghi mặc định trước khi có số bắt đầu
 const duongKP = cd => cd.duongKP == null || cd.duongKP === DUONG_CU ? CD_MAC_DINH.duongKP : String(cd.duongKP);
+/* Tên đường k (đã bỏ dấu) là đường thứ mấy trong ds: khớp hẳn trước, rồi mới cho gõ sai một, hai chữ */
+const timDuong = (k, ds) => { const i = ds.findIndex(d => k.includes(d)); return i >= 0 ? i : ds.findIndex(d => saiChu(k.slice(0, d.length + 2), d) <= (d.length > 9 ? 2 : d.length > 6 ? 1 : 0)); };
+/* Bản đồ số nhà của khu phố (gói riêng, mã hóa). d: { duong: [tên đường], kpCu: [số khu phố cũ gộp thành khu phố này], nha: [[đường, số cũ, số mới, x, y]],
+   ngoai: [[đường, số, nhà mới gần nhất nếu là số cũ, khu phố nếu biết, cách ranh (m), 1 nếu chắc là ngoài]], ... phần vẽ } */
+let bd = null;
+const chuanSo = s => s.toUpperCase().replace(/\s+/g, '').split('/').map(x => x.replace(/^0+(?=\d)/, '')).join('/').replace(/[/.\-]+$/, '');
+function datBanDo(d) {
+  if (!d) { bd = null; return; }
+  const gom = j => { const m = new Map(); d.nha.forEach((a, i) => { if (a[j]) m.set(a[j], [...(m.get(a[j]) || []), i]); }); return m; };
+  bd = { d, ten: d.duong.map(khongDau), cu: gom(1), moi: gom(2), ngoai: new Map(d.ngoai.map(a => [a[0] + '|' + a[1], a])) };
+}
+const tenNha = a => `${a[2] || a[1]} ${bd.d.duong[a[0]] || ''}`.trim();
+/* Tra địa chỉ trên bản đồ: { kq: 'trong' | 'ngoai' | '' (không chắc) | undefined (không thấy số này), nha: [thứ tự nhà], cu: 1 nếu địa chỉ ghi số cũ, gc }. Chưa có bản đồ hoặc địa chỉ thiếu số nhà thì trả null */
+function traNha(dc) {
+  const { so, duong } = tachNha(dc); if (!bd || !so) return null;
+  const s = chuanSo(so), k = khongDau(duong), st = timDuong(k, bd.ten), moi = bd.moi.get(s) || [], cu = bd.cu.get(s) || [], cung = a => a.filter(i => bd.d.nha[i][0] === st), ng = bd.ngoai.get(st + '|' + s);
+  if (cung(moi).length) return { kq: 'trong', nha: cung(moi), gc: '' };
+  if (cung(cu).length) return { kq: 'trong', nha: cung(cu), cu: 1, gc: '' };
+  if (moi.length) return { kq: '', nha: moi, gc: `trên bản đồ số ${so} là ở đường ${bd.d.duong[bd.d.nha[moi[0]][0]]}` };
+  const gc = ng && (ng[2] ? `số cũ, trên bản đồ ở gần ${ng[2]} ${bd.d.duong[st]}` : `trên bản đồ nằm ngoài ranh, cách ${ng[4]} m`) + (ng[3] ? `, thuộc khu phố ${ng[3]}` : '');
+  if (ng?.[5]) return { kq: 'ngoai', nha: [], gc };
+  if (cu.length) return { kq: s.includes('/') ? 'trong' : '', nha: cu, cu: 1, gc: `trên bản đồ là số cũ của ${tenNha(bd.d.nha[cu[0]])}` };
+  return ng ? { kq: '', nha: [], gc } : { nha: [], gc: 'không thấy số này trên bản đồ' };
+}
 function xepDiaBan(dc, cd) {
   const ds = duongKP(cd).split(',').map(x => khongDau(x).replace(/^duong /, '').match(/^(.*?)(?: (chan|le))?(?: tu (?:so )?(\d+))?(?: so cu tu (\d+))?$/)).filter(m => m && m[1]);
   const { so, duong } = tachNha(dc), k = khongDau(duong).replace(/^duong /, '').replace(/\W+$/, '');
-  if (!ds.length || !so || !/[a-z]{2}/.test(k) || /^(khu pho|kp|to|phuong) ?\d*$/.test(k) || /nguyen van luong/.test(k)) return '';
-  const m = ds.find(([, d]) => k.includes(d) || saiChu(k.slice(0, d.length + 2), d) <= (d.length > 9 ? 2 : d.length > 6 ? 1 : 0)); if (!m) return 'ngoai';
+  if (!ds.length || !so || !/[a-z]{2}/.test(k) || /^(khu pho|kp|to|phuong) ?\d*$/.test(k)) return '';
+  if (/nguyen van luong/.test(k)) return traNha(dc)?.kq || '';
+  const m = ds[timDuong(k, ds.map(x => x[1]))]; if (!m) return 'ngoai';
+  const t = traNha(dc); if (t?.kq !== undefined) return t.kq;
   const n = parseInt(so, 10), tu = +m[3] || 0, cu = +m[4] || tu; if (!tu) return '';
   return n >= tu ? (m[2] && (n % 2 ? 'le' : 'chan') !== m[2] ? '' : 'trong') : n >= tu / 2 && n < cu ? 'ngoai' : '';
 }
@@ -646,6 +673,7 @@ const LOI = {
   lechPV: ['Phạm vi không khớp địa chỉ', 'Địa chỉ ghi một nơi nhưng phân loại một nơi khác', 1],
   quaDai: ['Thời hạn tạm trú quá 2 năm', 'Luật Cư trú cho phép tối đa 2 năm mỗi lần', 0],
   tuoiCao: ['Trên 100 tuổi', 'Xác minh còn sống hay đã mất', 0],
+  chuaRo: ['Số nhà chưa thấy trên bản đồ khu phố', 'Số cũ, ghi nhầm hoặc nhà sát ranh. Xem tại chỗ, đúng thì bấm xác nhận, sai thì bỏ ra', 0],
   raDiaChi: ['Địa chỉ cần rà soát khu phố', 'File gốc ghi chú địa chỉ này trùng danh sách khu phố khác quản lý', 0],
 };
 function loiSoDinhDanh(p) {
@@ -657,6 +685,8 @@ function loiSoDinhDanh(p) {
   return '';
 }
 function kiemTra(S, ngay) {
+  /* File gốc ghi "hệ thống ghi Khu phố 18": số khu phố trước khi gộp. Nhà có trên bản đồ và số đó đã gộp vào khu phố này thì không cần rà soát nữa */
+  const daRoKP = (p, x) => { const k = (p.gc || '').match(/hệ thống ghi.*?(?:khu ph[oôố]|kp)\s*(\d+)/i)?.[1]; return !!bd && x === 'trong' && (!k || k === S.cd.soKP || bd.d.kpCu.includes(k)); };
   ngay = ngay || homNay();
   const cm = chiMuc(S), kq = {}; for (const k in LOI) kq[k] = [];
   const cc = new Map(), tn = new Map(), dsO = S.p.filter(p => p.tt === 'o'), bo = (o, k) => (o.bq || []).includes(k);
@@ -677,10 +707,11 @@ function kiemTra(S, ngay) {
     }
     if (p.tv?.den && p.tv.den < ngay) vao('tvHet', p.id, `hẹn về ${hienNgay(p.tv.den)}`);
     if (p.ns && tuoi(p.ns, ngay) > 100 && !bo(p, 'tuoiCao')) vao('tuoiCao', p.id, `${tuoi(p.ns, ngay)} tuổi`);
-    if (xep.get(p.hoId) === 'ngoai' && !bo(p, 'ngoaiKP')) vao('ngoaiKP', p.id);
-    if (p.rs && !bo(p, 'raDiaChi')) vao('raDiaChi', p.id);
+    if (xep.get(p.hoId) === 'ngoai' && !bo(p, 'ngoaiKP')) { const t = traNha(cm.h.get(p.hoId)?.dc || ''); vao('ngoaiKP', p.id, t?.kq === 'ngoai' ? t.gc : ''); }
+    if (p.rs && !bo(p, 'raDiaChi') && !daRoKP(p, xep.get(p.hoId))) vao('raDiaChi', p.id);
   }
-  for (const p of S.p) if (p.tt === 'ngoai' && xep.get(p.hoId) === 'trong' && !bo(p, 'trongKP') && !cc.has(p.cc) && !tn.has(khongDau(p.ten) + '|' + p.ns)) vao('trongKP', p.id, p.kpKhac); // người đã được tính ở dòng khác thì thôi
+  if (bd) { const co = new Set(dsO.map(p => p.hoId)); for (const x of S.h) if (co.has(x.id) && !xep.get(x.id) && !bo(x, 'chuaRo')) kq.chuaRo.push({ ho: x.id, gc: traNha(x.dc)?.gc || 'địa chỉ thiếu số nhà hoặc tên đường' }); }
+  for (const p of S.p) if (p.tt === 'ngoai' && xep.get(p.hoId) === 'trong' && !bo(p, 'trongKP') && !traNha(cm.h.get(p.hoId).dc)?.cu && !cc.has(p.cc) && !tn.has(khongDau(p.ten) + '|' + p.ns)) vao('trongKP', p.id, p.kpKhac); // người đã được tính ở dòng khác thì thôi; chỉ trùng số cũ thì chưa đủ chắc
   for (const a of cc.values()) if (a.length > 1) for (const p of a) if (!bo(p, 'trungCC')) vao('trungCC', p.id, `cùng số với ${a.filter(x => x !== p).map(x => x.ten).join(', ')}`);
   for (const a of tn.values()) if (a.length > 1 && !(a.every(p => p.cc) && new Set(a.map(p => p.cc)).size === 1)) for (const p of a) if (!bo(p, 'trungTen')) vao('trungTen', p.id, `cùng tên, ngày sinh với người ở ${a.filter(x => x !== p).map(x => cm.h.get(x.hoId)?.dc || '?').join('; ')}`);
   for (const h of S.h) {
@@ -729,7 +760,7 @@ const BANG_MA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 function taoMa() { let s = ''; while (s.length < 20) for (const b of ngauNhien(32)) if (b < 248 && s.length < 20) s += BANG_MA[b % 31]; return s.match(/.{4}/g).join('-'); }
 const chuanMa = s => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 
-const NK = { khongDau, gon, docNgay, hienNgay, congNgay, congThang, cachNgay, homNay, duTuoi, tuoi, dichKy, kyCua, khoangKy, tenKy, phanLoaiNoiO, tachNha, xepDiaBan, duongKP, soSanhSo, soSanhNha,
+const NK = { khongDau, gon, docNgay, hienNgay, congNgay, congThang, cachNgay, homNay, duTuoi, tuoi, dichKy, kyCua, khoangKy, tenKy, phanLoaiNoiO, tachNha, xepDiaBan, duongKP, datBanDo, traNha, tenNha, chuanSo, banDo: () => bd && bd.d, soSanhSo, soSanhNha,
   DIEN, PV, DAC, DIEM_TV, LOAI, LOI, CD_MAC_DINH, trangTrong, chiMuc, chuHo, tenChuHo, kyDaChot, kyMo, kyDinhChinh, ghi, sua, suaHo, lapBienDong, huyBienDong, demHoDoi, soNguoi,
   trangThaiCuoiKy, dem, baoCao, soLieuBieu, CONG_DON, TAY_DON, KE_THUA, giaTriTay, keThua, datTay, chuTheoKy, chotKy, moKy, TRANG, cotSo, cotChu, boMa, maHoa, docCongThuc,
   kiemTra, loiSoDinhDanh, gop, maMoi, b64, tuB64, qua, khoaTu, dongGoi, moGoi, taoKhoa, bocKhoa, moKhoa, taoMa, chuanMa, ngauNhien, VONG };

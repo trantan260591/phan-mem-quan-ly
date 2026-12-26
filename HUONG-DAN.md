@@ -8,7 +8,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 - **Trang chính**: các ô thống kê, ô tìm, nút lọc theo diện, danh sách hộ. Bấm vào hộ để xem từng người, cạnh mỗi người có 👁️ chi tiết, ✏️ sửa, 🗑️ xóa.
 - **Đầu trang**: 💾 sao lưu, 📊 xuất nhập Excel, 📄 báo cáo CT12, KV8, CV777, 🔑 mật khẩu, khuôn mặt, tự khóa, 🔒 khóa ngay.
-- **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
+- **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🗺️ Bản đồ, 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
 
 ## Dùng hằng ngày
 
@@ -31,7 +31,18 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - **Riêng tư**: mọi thứ chạy trên máy, không gửi ảnh đi đâu. Ảnh căn cước không được lưu. Ảnh văn bản xác minh chỉ lưu khi để dấu tích đính kèm.
 - **Máy cũ**: đọc chữ cần Chrome từ bản 91, Safari từ 16.4. Camera quét QR cần mở phần mềm từ trang web (https); mở từ tệp đã tải về trên điện thoại thì dùng nút chụp ảnh.
 
+## Bản đồ số nhà
+
+- **🗺️ Bản đồ**: ranh khu phố, thửa đất, số mới (đỏ), số cũ (đen), số không đổi (xanh). Chấm xanh là nhà có người trong danh sách. Kéo một ngón, phóng to hai ngón, bấm vào số nhà để xem các hộ ở đó.
+- **Tìm bằng số cũ hay số mới đều được**, trên bản đồ và ở ô tìm ngoài trang chính. Chi tiết hộ có dòng **Theo bản đồ**.
+- Nguồn: bản đồ cấp số nhà Phường 10 cũ (2012) ghép với bản đồ phân chia khu phố (ranh mới). Khu phố 10 mới gồm phần lớn khu phố 19 cũ và một phần khu phố 18 cũ, nên hồ sơ ghi "Khu phố 18", "Khu phố 19" vẫn có thể là Khu phố 10.
+- Bản đồ được mã hóa bằng khóa rút từ các tệp mẫu báo cáo trong gói dữ liệu, máy đã kích hoạt thì tự mở. Bản chưa mã hóa để ngoài kho.
+
 ## Soát địa bàn
+
+- **Có bản đồ thì xét theo bản đồ trước**: số nhà nằm trong ranh là thuộc khu phố, kể cả ghi bằng số cũ; số nằm ngoài ranh thì báo, kèm nơi nó nằm. Không thấy trên bản đồ mới xét theo số bắt đầu của đường.
+- **Số nhà chưa thấy trên bản đồ khu phố** (trong 🧾 Kiểm tra dữ liệu): số cũ không có trên bản đồ, số ghi nhầm đường, nhà sát ngoài ranh cùng hẻm với nhà trong khu phố. Mở hộ, bấm **✅ Đúng là thuộc khu phố** hoặc **🚫 Bỏ cả hộ**.
+- Ghi chú "hệ thống ghi Khu phố 18, 19" không còn bị nhắc rà soát nếu số nhà có trên bản đồ.
 
 - Ranh khu phố ghi ở ⚙️ Cài đặt, ô **Các đường thuộc khu phố**: tên từng đường, có thể kèm bên chẵn lẻ, số bắt đầu và số cũ bắt đầu. Ví dụ: `Quang Trung chẵn từ 386, Phan Văn Trị lẻ từ 1351 số cũ từ 1329, Thống Nhất`.
 - **Địa chỉ không thuộc khu phố**: người đang được tính mà nhà ở đường khác, hoặc số nhà ngay trước ranh. Trang chính hiện dòng đỏ, bấm vào là tới nút bỏ cả nhóm.
@@ -84,6 +95,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 | `nguon/nhap.js` | Đọc file quản lý của khu phố hoặc danh sách bất kỳ, so với dữ liệu đang có |
 | `nguon/kho.js` | Cất dữ liệu đã mã hóa trên máy, mở khóa, chờ khi sai mật khẩu, sao lưu |
 | `nguon/sinh-hoc.js` | Hỏi khuôn mặt, vân tay của máy và rút khóa từ bí mật máy trả về |
+| `nguon/ban-do.js` | Mở gói bản đồ và vẽ lên màn hình; phần tra số nhà nằm trong `loi.js` (`traNha`) |
 | `nguon/boc-tin.js` | Tách họ tên, ngày sinh, số định danh, địa chỉ… từ mã QR hoặc từ chữ |
 | `nguon/doc-giay.js` | Mở ảnh, PDF, Word; gọi bộ đọc; gom các trang thành từng người |
 | `nguon/quet-may.js` | Chạy ở luồng phụ: cân sáng, xoay thẳng, đọc chữ, đọc mã QR |
@@ -95,6 +107,7 @@ node cong-cu/dong-goi.js                       # ghép nguon/ thành index.html,
 node cong-cu/kiem-thu.js [mau.json]            # kiểm thử bằng dữ liệu bịa
 python3 -I cong-cu/lam-sach-mau.py mau-goc.xlsx mau.json     # làm sạch mẫu báo cáo, mau.json để ngoài kho
 node cong-cu/tao-goi.js danh-sach.xlsx mau.json 2026-12 /ngoai/kho/ma.txt    # mã hóa dữ liệu mới, sinh mã kích hoạt mới
+node cong-cu/tao-ban-do.js ban-do.json mau.json    # mã hóa bản đồ, không đổi mã kích hoạt; cả hai tệp để ngoài kho
 ```
 
 `index.html` nặng khoảng 5 MB vì có sẵn bộ đọc giấy tờ, nên mỗi lần đóng gói lại làm kho nặng thêm vài MB: gom sửa đổi rồi đóng gói một lần. Ảnh giấy tờ thật không được đưa vào kho, kể cả để thử.

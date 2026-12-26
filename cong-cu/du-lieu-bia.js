@@ -12,5 +12,16 @@ function bia(n) {
   for (let k = 0; k < n / 8; k++) d.push(ng('CDK', { dc: `${k + 1} Đường Bịa Bốn, Khu phố 10`, tu: '2026-01-01' }));
   return H.taoMoi(d, { duongKP: 'Đường Bịa Một, Đường Bịa Hai, Đường Bịa Ba, Đường Bịa Bốn' }).S;
 }
-return { nn, lay, ns, bia };
+/* Bản đồ bịa cho dữ liệu bịa: mỗi địa chỉ ở ba đường đầu là một nhà xếp ô vuông. Cứ 5 nhà thì một nhà địa chỉ ghi số cũ, một nhà không có trên bản đồ, một nhà nằm ngoài ranh */
+function banDo(S) {
+  const duong = ['Bịa Một', 'Bịa Hai', 'Bịa Ba'], N = require('../nguon/loi.js'), nha = [], chu = [], thua = [], ngoai = [], da = new Set();
+  for (const x of S.h) {
+    const { so, duong: d } = N.tachNha(x.dc), st = duong.indexOf(d), k = da.size; if (st < 0 || da.has(st + so)) continue; da.add(st + so);
+    if (k % 5 === 3) continue; if (k % 5 === 4) { ngoai.push([st, so, '', '9', 40, 1]); continue; }
+    const X = (nha.length % 25) * 80 + 40, Y = Math.floor(nha.length / 25) * 120 + 40, i = nha.length, cu = k % 5 === 2; nha.push([st, cu ? so : '', cu ? String(5000 + k) : so, X, Y]); thua.push([X - 40, Y - 40, 80, 0, 0, 120, -80, 0, 0, -120]);
+    chu.push([cu ? 1 : 2, nha[i][2], X - 20, Y, 20, 18, i]); if (cu) chu.push([0, so, X - 20, Y + 30, 0, 16, i]);
+  }
+  const H = Math.ceil(nha.length / 25) * 120; return { v: 1, duong, kpCu: ['77'], ranh: [0, 0, 2000, 0, 0, H, -2000, 0, 0, -H], khac: [[-300, 0, 0, H]], thua, nha, chu, ngoai, ten: [['ĐƯỜNG BỊA MỘT', 1000, -80, 0], ['ĐƯỜNG BỊA HAI', 1000, H + 60, 0]] };
+}
+return { nn, lay, ns, bia, banDo };
 };

@@ -88,6 +88,20 @@ function ngauNhienBD(S, ngay) {
     const x = B.docChu(dau + muc.replace('VÕ MINH TẠM\n2.', '\n2.').replace('0 5 6 0 9 2 0 0 0 1 1 1', '') + cot + cuoi); assert.equal(x.ng.ten, 'VÕ MINH TẠM'); assert.equal(x.ng.cc, '056092000111'); assert.ok(x.ngo.includes('ten') && x.ngo.includes('cc'));
     const t = dau + muc + cot + cuoi; assert.equal(B.tachTo(t + '\n' + t + '\n' + t).length, 3); assert.equal(B.tachTo(t).length, 1); assert.ok(B.dauTo(t)); assert.ok(!B.dauTo(cot + '1 LÊ THỊ GIẢ 05/06/1994 Nữ 056194000222 Vợ' + cuoi));
   });
+  await thu('bản đồ số nhà: tra số cũ, số mới, số ngoài ranh; khóa bằng mẫu báo cáo', async () => {
+    const T = require('./du-lieu-bia.js')(6), S = T.bia(40), d = T.banDo(S), B = require('../nguon/ban-do.js');
+    const m = { tep: { 'b.xml': 'hai', 'a.xml': 'một' }, o: [] }, g = await B.khoaLai(d, m); assert.deepEqual(await B.mo(g, { tep: { 'a.xml': 'một', 'b.xml': 'hai' } }), d); await assert.rejects(B.mo(g, { tep: { 'a.xml': 'khác', 'b.xml': 'hai' } }));
+    assert.equal(N.traNha('1 Bịa Ba'), null); N.datBanDo({ duong: ['Bịa Một', 'Bịa Hai Dài'], kpCu: ['77'], nha: [[0, '12/3', '700/1', 0, 0], [0, '', '702', 0, 0], [1, '', '901', 0, 0], [1, '8', '903', 0, 0]], ngoai: [[0, '45/1', '699', '5', 20, 1], [0, '700/2', '', '', 3, 0], [0, '698', '', '', 9, 1]] });
+    try {
+      const cd = { ...N.CD_MAC_DINH, duongKP: 'Bịa Một chẵn từ 700, Bịa Hai Dài lẻ từ 900' }, x = a => N.xepDiaBan(a, cd);
+      for (const [a, v] of [['700/1 Bịa Một', 'trong'], ['0700/01 Đường Bịa Một', 'trong'], ['12/03 Bịa Một', 'trong'], ['12/3 Bịa Hai Dài', 'trong'], ['8 Bịa Một', ''], ['901 Bịa Một', ''], ['45/1 Bịa Một', 'ngoai'], ['698 Bịa Một', 'ngoai'], ['700/2 Bịa Một', ''], ['700/9 Bịa Một', 'trong'], ['33/1 Bịa Một', ''], ['700/1 Đường Khác Hẳn', 'ngoai']]) assert.equal(x(a), v, a);
+      assert.equal(N.traNha('12/3 Bịa Một').cu, 1); assert.match(N.traNha('45/1 Bịa Một').gc, /gần 699 Bịa Một, thuộc khu phố 5/); assert.match(N.traNha('901 Bịa Một').gc, /đường Bịa Hai Dài/); assert.equal(N.traNha('Bịa Một'), null);
+      N.datBanDo(d); const k = N.kiemTra(S), cm = N.chiMuc(S), dem = v => S.h.filter(h => (cm.theoHo.get(h.id) || []).length && N.xepDiaBan(h.dc, S.cd) === v).length; assert.ok(k.ngoaiKP.length > 3 && k.chuaRo.length > 3); assert.equal(k.chuaRo.length, dem('')); assert.equal(new Set(k.ngoaiKP.map(q => cm.p.get(q.id).hoId)).size, dem('ngoai'));
+      const h = cm.h.get(k.chuaRo[0].ho); h.bq = ['chuaRo']; assert.equal(N.kiemTra(S).chuaRo.length, k.chuaRo.length - 1);
+      const p = S.p.find(q => N.xepDiaBan(cm.h.get(q.hoId).dc, S.cd) === 'trong'); p.rs = 1; const rs = gc => { p.gc = gc; return N.kiemTra(S).raDiaChi.length; }; assert.equal(rs('hệ thống ghi 1 Bịa, Khu phố 77 - cần rà soát'), 0); assert.equal(rs('hệ thống ghi 1 Bịa, Khu phố 5 - cần rà soát'), 1);
+    } finally { N.datBanDo(null); }
+    assert.equal(N.kiemTra(S).chuaRo.length, 0);
+  });
   await thu('soát địa bàn theo số nhà: trước ranh là ngoài, trong ranh mà để ngoài thì nhắc đưa lại', () => {
     const cd = { ...N.CD_MAC_DINH, duongKP: 'Đường Bịa Một chẵn từ 700, Bịa Hai Dài lẻ từ số 900 số cũ từ 880, Bịa Ba Dài' }, x = d => N.xepDiaBan(d, cd);
     for (const [d, v] of [['698 Bịa Một', 'ngoai'], ['700/3A Đường Bịa Một, kp 77', 'trong'], ['701 Bịa Một', ''], ['12/5 Bịa Một', ''], ['885/2 Bịa Hai Dài', ''], ['877 Bịa Hai Dài', 'ngoai'], ['901 Bịa Hai Dài', 'trong'], ['5 Bịa Ba Dài', ''], ['901 Bịa Bốn Năm Sáu', 'ngoai']]) assert.equal(x(d), v, d);
