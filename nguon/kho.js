@@ -11,6 +11,19 @@ const mo = () => db ? Promise.resolve(db) : new Promise((ok, loi) => {
 const viec = async (kieu, f) => { const d = await mo(); return new Promise((ok, loi) => { const t = d.transaction('k', kieu), r = f(t.objectStore('k')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => loi(t.error); }); };
 const doc = k => viec('readonly', s => s.get(k)), cat = (k, v) => viec('readwrite', s => s.put(v, k)), xoa = k => viec('readwrite', s => s.delete(k)), dsKhoa = () => viec('readonly', s => s.getAllKeys());
 
+/* Nhập sai nhiều lần thì phải chờ, lâu dần từ 30 giây đến 15 phút */
+const CHO_MAX = 9e5;
+async function thuMK(mk) {
+  const s = (await doc('sai')) || { n: 0, den: 0 }, con = Math.min(s.den - Date.now(), CHO_MAX); if (con > 0) { const g = Math.ceil(con / 1000); throw new Error(`Nhập sai nhiều lần. Chờ ${g > 90 ? Math.ceil(g / 60) + ' phút' : g + ' giây'} rồi thử lại`); }
+  let k; try { k = await N.moKhoa(await doc('boc'), mk); } catch (e) { const n = s.n + 1; await cat('sai', { n, den: n >= 5 ? Date.now() + Math.min(CHO_MAX, 3e4 * 2 ** (n - 5)) : 0 }); throw new Error(n === 4 ? 'Mật khẩu không đúng. Sai một lần nữa sẽ phải chờ' : 'Mật khẩu không đúng'); }
+  if (s.n) await xoa('sai'); return k;
+}
+async function moVoi(k) {
+  khoa = k; const dl = await doc('dl'), mau = await N.moGoi(khoa, await doc('mau'));
+  let S; try { S = await N.moGoi(khoa, dl); } catch (e) { for (const b of (await KHO.banTuDong()).reverse()) { try { S = await N.moGoi(khoa, await doc(b)); break; } catch (_) { /* thử bản cũ hơn */ } } if (!S) throw new Error('Dữ liệu trên máy bị hỏng. Hãy khôi phục từ file sao lưu'); }
+  return { S, mau };
+}
+
 const KHO = {
   coDuLieu: async () => !!(await doc('boc')),
   /* Tạo mới trên máy này với mật khẩu mk */
@@ -19,13 +32,12 @@ const KHO = {
     const dl = await N.dongGoi(khoa, S), m = await N.dongGoi(khoa, mau), d = await mo();
     await new Promise((ok, loi) => { const g = d.transaction('k', 'readwrite'), s = g.objectStore('k'); s.clear(); s.put(t.boc, 'boc'); s.put(dl, 'dl'); s.put(m, 'mau'); s.put({ tao: Date.now() }, 'tt'); g.oncomplete = ok; g.onerror = g.onabort = () => loi(g.error); });
   },
-  async mo(mk) {
-    const boc = await doc('boc'); let k;
-    try { k = await N.moKhoa(boc, mk); } catch (e) { throw new Error('Mật khẩu không đúng'); }
-    khoa = k; const dl = await doc('dl'), mau = await N.moGoi(khoa, await doc('mau'));
-    let S; try { S = await N.moGoi(khoa, dl); } catch (e) { for (const b of (await KHO.banTuDong()).reverse()) { try { S = await N.moGoi(khoa, await doc(b)); break; } catch (_) { /* thử bản cũ hơn */ } } if (!S) throw new Error('Dữ liệu trên máy bị hỏng. Hãy khôi phục từ file sao lưu'); }
-    return { S, mau };
-  },
+  async mo(mk) { return moVoi(await thuMK(mk)); },
+  /* Mở khóa bằng khuôn mặt, vân tay: một bản khóa dữ liệu thứ hai, bọc bằng khóa rút từ bí mật của máy (xem sinh-hoc.js) */
+  coSH: () => doc('sh'),
+  async batSH(kk, id, muoi) { const iv = N.ngauNhien(12); await cat('sh', { id, muoi, iv: N.b64(iv), k: N.b64(await crypto.subtle.wrapKey('raw', khoa, kk, { name: 'AES-GCM', iv })), luc: Date.now() }); },
+  async moSH(kk) { const b = await doc('sh'); let k; try { k = await crypto.subtle.unwrapKey('raw', N.tuB64(b.k), kk, { name: 'AES-GCM', iv: N.tuB64(b.iv) }, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); } catch (e) { throw new Error('Khóa bằng khuôn mặt, vân tay không còn dùng được. Nhập mật khẩu rồi bật lại'); } await xoa('sai'); return moVoi(k); },
+  tatSH: () => xoa('sh'),
   dongKhoa() { khoa = null; },
   theo(f, g) { layS = f; bao = g; },
   /* Ghi có chờ gộp: nhiều thay đổi sát nhau chỉ ghi một lần */
@@ -45,7 +57,8 @@ const KHO = {
   banTuDong: async () => (await dsKhoa()).filter(k => String(k).startsWith('ban:')).sort(),
   docBan: async k => N.moGoi(khoa, await doc(k)),
   doiMatKhau: async mk => cat('boc', await N.bocKhoa(khoa, mk)),
-  thu: async mk => { try { await N.moKhoa(await doc('boc'), mk); return true; } catch (e) { return false; } },
+  /* Kiểm mật khẩu, báo lỗi nếu sai */
+  thu: async mk => { await thuMK(mk); return true; },
   tt: async () => (await doc('tt')) || {}, datTt: async v => cat('tt', { ...(await KHO.tt()), ...v }),
   /* File sao lưu: khóa dữ liệu vẫn được bọc bằng mật khẩu của máy này */
   async saoLuu(S, mau) { const boc = await doc('boc'), g = await N.dongGoi(khoa, { S, mau }); return JSON.stringify({ loai: 'nhan-ho-khau', v: 1, ngay: new Date().toISOString(), boc, iv: N.b64(g.iv), ct: N.b64(g.ct) }); },

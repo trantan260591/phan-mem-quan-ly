@@ -296,6 +296,8 @@ table.sl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .lock-box input{min-height:46px;font-size:.95rem;letter-spacing:1px;border-radius:9px}
 .lock-box .nut.chinh{width:100%;padding:12px;font-size:.92rem;font-weight:700}
 .lock-link{width:100%;text-align:center;color:var(--navy);font-size:.8rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+.nho .lk{min-height:0;font-size:inherit}
+.lock-hoac{text-align:center;font-size:.78rem;color:var(--chu2);margin:-2px 0}
 .lock-note{margin:16px 0 0;font-size:.72rem;color:var(--chu2);line-height:1.5;border-top:1px solid var(--vien);padding-top:12px}
 .vach{height:4px;border-radius:2px;background:var(--vien);overflow:hidden}
 .vach i{display:block;height:100%;width:40%;background:var(--navy);animation:chay 1.1s infinite ease-in-out}
@@ -1351,6 +1353,19 @@ const mo = () => db ? Promise.resolve(db) : new Promise((ok, loi) => {
 const viec = async (kieu, f) => { const d = await mo(); return new Promise((ok, loi) => { const t = d.transaction('k', kieu), r = f(t.objectStore('k')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => loi(t.error); }); };
 const doc = k => viec('readonly', s => s.get(k)), cat = (k, v) => viec('readwrite', s => s.put(v, k)), xoa = k => viec('readwrite', s => s.delete(k)), dsKhoa = () => viec('readonly', s => s.getAllKeys());
 
+/* Nhập sai nhiều lần thì phải chờ, lâu dần từ 30 giây đến 15 phút */
+const CHO_MAX = 9e5;
+async function thuMK(mk) {
+  const s = (await doc('sai')) || { n: 0, den: 0 }, con = Math.min(s.den - Date.now(), CHO_MAX); if (con > 0) { const g = Math.ceil(con / 1000); throw new Error(`Nhập sai nhiều lần. Chờ ${g > 90 ? Math.ceil(g / 60) + ' phút' : g + ' giây'} rồi thử lại`); }
+  let k; try { k = await N.moKhoa(await doc('boc'), mk); } catch (e) { const n = s.n + 1; await cat('sai', { n, den: n >= 5 ? Date.now() + Math.min(CHO_MAX, 3e4 * 2 ** (n - 5)) : 0 }); throw new Error(n === 4 ? 'Mật khẩu không đúng. Sai một lần nữa sẽ phải chờ' : 'Mật khẩu không đúng'); }
+  if (s.n) await xoa('sai'); return k;
+}
+async function moVoi(k) {
+  khoa = k; const dl = await doc('dl'), mau = await N.moGoi(khoa, await doc('mau'));
+  let S; try { S = await N.moGoi(khoa, dl); } catch (e) { for (const b of (await KHO.banTuDong()).reverse()) { try { S = await N.moGoi(khoa, await doc(b)); break; } catch (_) { /* thử bản cũ hơn */ } } if (!S) throw new Error('Dữ liệu trên máy bị hỏng. Hãy khôi phục từ file sao lưu'); }
+  return { S, mau };
+}
+
 const KHO = {
   coDuLieu: async () => !!(await doc('boc')),
   /* Tạo mới trên máy này với mật khẩu mk */
@@ -1359,13 +1374,12 @@ const KHO = {
     const dl = await N.dongGoi(khoa, S), m = await N.dongGoi(khoa, mau), d = await mo();
     await new Promise((ok, loi) => { const g = d.transaction('k', 'readwrite'), s = g.objectStore('k'); s.clear(); s.put(t.boc, 'boc'); s.put(dl, 'dl'); s.put(m, 'mau'); s.put({ tao: Date.now() }, 'tt'); g.oncomplete = ok; g.onerror = g.onabort = () => loi(g.error); });
   },
-  async mo(mk) {
-    const boc = await doc('boc'); let k;
-    try { k = await N.moKhoa(boc, mk); } catch (e) { throw new Error('Mật khẩu không đúng'); }
-    khoa = k; const dl = await doc('dl'), mau = await N.moGoi(khoa, await doc('mau'));
-    let S; try { S = await N.moGoi(khoa, dl); } catch (e) { for (const b of (await KHO.banTuDong()).reverse()) { try { S = await N.moGoi(khoa, await doc(b)); break; } catch (_) { /* thử bản cũ hơn */ } } if (!S) throw new Error('Dữ liệu trên máy bị hỏng. Hãy khôi phục từ file sao lưu'); }
-    return { S, mau };
-  },
+  async mo(mk) { return moVoi(await thuMK(mk)); },
+  /* Mở khóa bằng khuôn mặt, vân tay: một bản khóa dữ liệu thứ hai, bọc bằng khóa rút từ bí mật của máy (xem sinh-hoc.js) */
+  coSH: () => doc('sh'),
+  async batSH(kk, id, muoi) { const iv = N.ngauNhien(12); await cat('sh', { id, muoi, iv: N.b64(iv), k: N.b64(await crypto.subtle.wrapKey('raw', khoa, kk, { name: 'AES-GCM', iv })), luc: Date.now() }); },
+  async moSH(kk) { const b = await doc('sh'); let k; try { k = await crypto.subtle.unwrapKey('raw', N.tuB64(b.k), kk, { name: 'AES-GCM', iv: N.tuB64(b.iv) }, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); } catch (e) { throw new Error('Khóa bằng khuôn mặt, vân tay không còn dùng được. Nhập mật khẩu rồi bật lại'); } await xoa('sai'); return moVoi(k); },
+  tatSH: () => xoa('sh'),
   dongKhoa() { khoa = null; },
   theo(f, g) { layS = f; bao = g; },
   /* Ghi có chờ gộp: nhiều thay đổi sát nhau chỉ ghi một lần */
@@ -1385,7 +1399,8 @@ const KHO = {
   banTuDong: async () => (await dsKhoa()).filter(k => String(k).startsWith('ban:')).sort(),
   docBan: async k => N.moGoi(khoa, await doc(k)),
   doiMatKhau: async mk => cat('boc', await N.bocKhoa(khoa, mk)),
-  thu: async mk => { try { await N.moKhoa(await doc('boc'), mk); return true; } catch (e) { return false; } },
+  /* Kiểm mật khẩu, báo lỗi nếu sai */
+  thu: async mk => { await thuMK(mk); return true; },
   tt: async () => (await doc('tt')) || {}, datTt: async v => cat('tt', { ...(await KHO.tt()), ...v }),
   /* File sao lưu: khóa dữ liệu vẫn được bọc bằng mật khẩu của máy này */
   async saoLuu(S, mau) { const boc = await doc('boc'), g = await N.dongGoi(khoa, { S, mau }); return JSON.stringify({ loai: 'nhan-ho-khau', v: 1, ngay: new Date().toISOString(), boc, iv: N.b64(g.iv), ct: N.b64(g.ct) }); },
@@ -1402,6 +1417,49 @@ const KHO = {
   async xoaHet() { khoa = null; clearTimeout(hen); hen = null; if (db) { db.close(); db = null; } await new Promise((ok, loi) => { const r = indexedDB.deleteDatabase(TEN); r.onsuccess = ok; r.onerror = () => loi(r.error); r.onblocked = ok; }); },
 };
 goc.KHO = KHO;
+})(globalThis);
+
+/* Mở khóa bằng khuôn mặt, vân tay của máy (WebAuthn, phần mở rộng PRF).
+   Phần mềm không chụp và không lưu khuôn mặt. Máy nhận ra chủ máy thì trả về 32 byte bí mật chỉ máy đó tạo được;
+   từ đó rút ra khóa để mở bản khóa dữ liệu đã bọc. Không có 32 byte này thì dữ liệu trong máy vẫn là mã hóa.
+   Máy không trả được bí mật thì không cho bật, vì khi đó chỉ là hỏi cho có, không bảo vệ được gì. */
+(function (goc) {
+'use strict';
+const N = goc.NK, C = () => goc.crypto.subtle, BOI = 'nhan-ho-khau:mo-bang-khuon-mat:v1';
+let dangHoi = null; // chỉ một lần hỏi tại một thời điểm
+const dung = () => { dangHoi?.abort(); dangHoi = null; };
+const CHUA = 'Máy hoặc trình duyệt này chưa hỗ trợ mở khóa dữ liệu bằng khuôn mặt, vân tay. Bạn vẫn dùng mật khẩu như bình thường';
+/* Vì sao chưa bật được trên máy này; chuỗi rỗng là bật được */
+async function lyDo() {
+  if (!/^https?:$/.test(location.protocol)) return 'Chỉ dùng được khi mở phần mềm từ trang web. Bản đang mở là tệp tải về nên dùng mật khẩu.';
+  if (!goc.isSecureContext || !goc.PublicKeyCredential || !navigator.credentials) return 'Trình duyệt này không có chức năng đó. Hãy mở bằng Safari trên iPhone (iOS 18 trở lên) hoặc Chrome, không mở trong Zalo, Facebook.';
+  try { const c = await PublicKeyCredential.getClientCapabilities?.(); if (c && c['extension:prf'] === false) return CHUA + '.'; } catch (e) { /* trình duyệt cũ hơn không cho hỏi trước */ }
+  try { if (!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) return 'Máy này chưa cài khuôn mặt, vân tay hoặc khóa màn hình. Hãy cài trong phần cài đặt của máy rồi quay lại.'; } catch (e) { return CHUA + '.'; }
+  return '';
+}
+async function chay(f) {
+  dung(); const a = dangHoi = new AbortController();
+  try { return await f(a.signal); } catch (e) {
+    if (a.signal.aborted) { const x = new Error('Đã dừng'); x.dung = 1; throw x; }
+    if (e.name === 'NotAllowedError') { const x = new Error('Chưa nhận ra bạn, hoặc bạn đã bấm hủy. Thử lại hoặc nhập mật khẩu'); x.huy = 1; throw x; }
+    throw e.name === 'NotSupportedError' || e.name === 'ConstraintError' || e.name === 'SecurityError' ? new Error(CHUA) : e;
+  } finally { if (dangHoi === a) dangHoi = null; }
+}
+/* Đăng ký với máy, trả về số hiệu của chìa. Tên hiện trong mục mật khẩu của máy không chứa thông tin gì */
+const dangKy = () => chay(async signal => {
+  const c = await navigator.credentials.create({ signal, publicKey: { challenge: N.ngauNhien(32), rp: { name: 'Quản lý nhân hộ khẩu' }, user: { id: N.ngauNhien(16), name: 'Mở khóa phần mềm', displayName: 'Mở khóa phần mềm' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, attestation: 'none', timeout: 120000, extensions: { prf: {} } } });
+  return N.b64(c.rawId); // máy có trả được bí mật hay không thì lần quét thử ngay sau đó mới biết chắc
+});
+/* Hỏi khuôn mặt, vân tay; trả về khóa dùng để bọc hoặc mở khóa dữ liệu */
+const hoi = (id, muoi) => chay(async signal => {
+  const c = await navigator.credentials.get({ signal, publicKey: { challenge: N.ngauNhien(32), allowCredentials: [{ type: 'public-key', id: N.tuB64(id), transports: ['internal'] }], userVerification: 'required', timeout: 120000, extensions: { prf: { eval: { first: N.tuB64(muoi) } } } } });
+  const bi = c.getClientExtensionResults?.().prf?.results?.first; if (!bi || bi.byteLength < 32) { const x = new Error(CHUA); x.khongCo = 1; throw x; }
+  const g = await C().importKey('raw', bi, 'HKDF', false, ['deriveKey']); return C().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: N.tuB64(muoi), info: new TextEncoder().encode(BOI) }, g, { name: 'AES-GCM', length: 256 }, false, ['wrapKey', 'unwrapKey']);
+});
+/* Báo cho máy bỏ chìa không dùng nữa (máy nào chưa hỗ trợ thì thôi, chìa thừa không mở được gì) */
+const bo = async id => { try { await PublicKeyCredential.signalUnknownCredential?.({ rpId: location.hostname, credentialId: id.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }); } catch (e) { /* không cần */ } };
+goc.SH = { lyDo, dangKy, hoi, dung, bo, dangChay: () => !!dangHoi };
 })(globalThis);
 
 /* Bóc họ tên, ngày sinh, số định danh, địa chỉ… từ mã QR căn cước hoặc từ chữ đọc được trên giấy tờ.
@@ -1715,7 +1773,7 @@ const dsDuong = () => { const m = new Map(); for (const n of CM().theoNha.values
 
 /* ───── Trang chính ───── */
 function veNha() {
-  if (!$('.dau', app)) app.innerHTML = `<header class="dau"><div><h1>🏘️ Quản lý nhân hộ khẩu</h1><p id="dia-ban"></p></div><div class="nut-dau">${[['tab" data-t="sl', '💾', 'Sao lưu, chuyển sang máy khác'], ['tab" data-t="xl', '📊', 'Xuất, nhập danh sách Excel'], ['tab" data-t="bc', '📄', 'Báo cáo CT12, KV8, CV777'], ['tab" data-t="mk', '🔑', 'Đổi mật khẩu'], ['khoaLai', '🔒', 'Khóa ngay']].map(([a, e, t]) => `<button data-a="${a}" title="${t}" aria-label="${t}">${e}</button>`).join('')}</div></header>
+  if (!$('.dau', app)) app.innerHTML = `<header class="dau"><div><h1>🏘️ Quản lý nhân hộ khẩu</h1><p id="dia-ban"></p></div><div class="nut-dau">${[['tab" data-t="sl', '💾', 'Sao lưu, chuyển sang máy khác'], ['tab" data-t="xl', '📊', 'Xuất, nhập danh sách Excel'], ['tab" data-t="bc', '📄', 'Báo cáo CT12, KV8, CV777'], ['tab" data-t="mk', '🔑', 'Mật khẩu, khuôn mặt, tự khóa'], ['khoaLai', '🔒', 'Khóa ngay']].map(([a, e, t]) => `<button data-a="${a}" title="${t}" aria-label="${t}">${e}</button>`).join('')}</div></header>
   <main><div class="stats" id="thong-ke"></div>
   <div class="toolbar"><input type="search" id="o-tim" data-i="tim" placeholder="🔍 Tìm theo họ tên, CCCD, Số HSCT, địa chỉ..." aria-label="Tìm nhân khẩu" autocomplete="off" enterkeyhint="search"><div class="filter-chips" id="chip-loc"></div><div class="nut-loc" id="nut-loc"></div></div>
   <div id="ket-qua"></div><div class="list" id="ds-ng"></div><div class="pager" id="trang-so"></div></main><button class="fab" data-a="themMoiChinh" title="Thêm hộ mới, thêm nhân khẩu" aria-label="Thêm mới">+</button>`;
@@ -1778,7 +1836,7 @@ const TAM = {
   bc: ['📄 Báo cáo CT12, KV8, CV777', () => 'Bấm vào số tăng, giảm để xem tên từng người. File Excel xuất ra giữ nguyên công thức của mẫu.', '<button class="nut chinh" data-a="xuatBC">📊 Xuất file</button>', 'rong'],
   kt: ['🧾 Kiểm tra dữ liệu', () => 'Bấm vào từng mục để xem là ai và sửa.', '', 'vua'], xl: ['📊 Xuất, nhập Excel', () => 'Danh sách xuất ra mở được bằng Excel trên máy tính và điện thoại.', '', 'vua'],
   sl: ['💾 Sao lưu, chuyển sang máy khác', () => 'Điện thoại và máy tính không tự nối với nhau. Chuyển dữ liệu bằng file sao lưu đã mã hóa.', '<button class="nut chinh" data-a="saoLuu">💾 Tạo file sao lưu</button>'],
-  mk: ['🔑 Đổi mật khẩu', () => 'Mật khẩu mới nên dài từ 12 ký tự trở lên, không phải ngày sinh, số điện thoại hay thông tin dễ đoán.', '<button class="nut chinh" form="f-mk">🔑 Đổi mật khẩu</button>'],
+  mk: ['🔑 Khóa phần mềm', () => 'Mật khẩu, khuôn mặt, vân tay và tự khóa. Các lựa chọn ở đây chỉ áp dụng cho máy này.', ''],
   cd: ['⚙️ Cài đặt', () => 'Địa bàn, kỳ báo cáo và cách đếm.', '<button class="nut chinh" form="f-cai">💾 Lưu</button>'], hd: ['📖 Hướng dẫn', () => '', '', 'vua'],
 };
 const MAN = {}, sauVe = {};
@@ -1889,10 +1947,19 @@ MAN.cd = () => { const c = S.cd; return `<div class="hai-cot"><section class="kh
   <label class="o ca"><span>Dòng chữ tên mẫu ở góc biểu CT12</span><textarea name="mauCT12">${h(c.mauCT12)}</textarea></label><label class="o ca"><span>Tự khóa sau số phút không dùng</span><input type="text" inputmode="numeric" name="khoaSau" value="${c.khoaSau}"></label></form></section>
   <div class="chong"><section class="khoi"><div class="t"><h2>Xóa dữ liệu khỏi máy này</h2></div><div class="n chong"><p>Dùng khi đổi máy hoặc cho người khác mượn máy. Nhớ tạo file sao lưu trước.</p><button class="nut xoa" data-a="xoaMay">Xóa dữ liệu trên máy này</button></div></section></div></div>`; };
 
-MAN.mk = () => `<form class="luoi" data-f="doiMK" id="f-mk">${oMK('cu', 'Mật khẩu hiện tại', 'current-password')}${oMK('moi', 'Mật khẩu mới', 'new-password', 'minlength="8"')}${oMK('moi2', 'Nhập lại mật khẩu mới', 'new-password')}<p class="nho mo">Chỉ đổi trên máy này. File sao lưu tạo từ trước vẫn mở bằng mật khẩu cũ.</p></form>`;
+/* Trạng thái khóa của máy này: có bật khuôn mặt chưa, vì sao chưa bật được, có khóa khi rời phần mềm không */
+const KM = { co: false, lyDo: '', roi: false, ma: '', hong: '' }; // hong: máy này thử rồi mà không được
+async function napKM() { const [s, t] = await Promise.all([KHO.coSH(), KHO.tt()]); KM.co = !!s; KM.ma = s?.id || ''; KM.lyDo = s ? '' : KM.hong || await SH.lyDo(); KM.roi = !!t.khoaRoi; return t; }
+const oKM = () => KM.co ? '<div class="bao t">Đang bật. Lần sau mở phần mềm chỉ cần nhìn vào máy hoặc chạm vân tay.</div><button type="button" class="nut xoa" data-a="shTat">Tắt trên máy này</button>' : KM.lyDo ? `<div class="bao n">${h(KM.lyDo)}</div>` : '<p>Mở phần mềm bằng khuôn mặt hoặc vân tay đã cài trên máy, không phải gõ mật khẩu. Mật khẩu vẫn dùng được như cũ.</p><button type="button" class="nut chinh" data-a="shBat">🙂 Bật trên máy này</button>';
+sauVe.mk = () => napKM().then(() => { const o = $('#o-km'); if (o) { o.innerHTML = oKM(); $('[data-i=khoaRoi]').checked = KM.roi; } }).catch(loi);
+MAN.mk = () => `<div class="chong"><section class="khoi"><div class="t"><h2>🙂 Khuôn mặt, vân tay</h2></div><div class="n chong" id="o-km">${oKM()}</div></section>
+  <section class="khoi"><div class="t"><h2>🔒 Tự khóa</h2></div><div class="n"><label class="dau-tich"><input type="checkbox" data-i="khoaRoi" ${KM.roi ? 'checked' : ''}><span><b>Khóa ngay khi rời phần mềm</b><br><span class="nho mo">Chuyển sang ứng dụng khác hoặc tắt màn hình là khóa. Đang gõ dở mà chưa bấm Lưu thì phần đó sẽ mất.</span></span></label><p class="nho mo">Ngoài ra phần mềm tự khóa sau ${S.cd.khoaSau} phút không dùng. Đổi số phút ở <button type="button" class="lk nho" data-a="tab" data-t="cd">⚙️ Cài đặt</button>.</p></div></section>
+  <section class="khoi"><div class="t"><h2>🔑 Đổi mật khẩu</h2></div><form class="n luoi" data-f="doiMK" id="f-mk"><p class="nho mo">Mật khẩu mới nên dài từ 12 ký tự trở lên, không phải ngày sinh, số điện thoại hay thông tin dễ đoán.</p>${oMK('cu', 'Mật khẩu hiện tại', 'current-password')}${oMK('moi', 'Mật khẩu mới', 'new-password', 'minlength="8"')}${oMK('moi2', 'Nhập lại mật khẩu mới', 'new-password')}<p class="nho mo">Chỉ đổi trên máy này. File sao lưu tạo từ trước vẫn mở bằng mật khẩu cũ.</p><button class="nut chinh">🔑 Đổi mật khẩu</button></form></section></div>`;
+/* Bật khuôn mặt, vân tay qua ba bước. Mỗi bước một lần bấm vì Safari chỉ cho hỏi khuôn mặt ngay sau khi bấm */
+const lopKM = d => { const b = d.b || 1; return `${dauLop('🙂 Bật khuôn mặt, vân tay', `Bước ${b} trong 3`)}${b === 1 ? `<form class="nd chong" data-f="shMK" id="f-km"><p>Nhập mật khẩu đang dùng để chắc chắn là bạn.</p>${oMK('mk', 'Mật khẩu', 'current-password', 'autofocus')}<div class="bao x loi" hidden role="alert"></div></form>` : b === 2 ? '<div class="nd chong"><p>Bấm nút dưới đây rồi làm theo máy: nhìn vào máy hoặc chạm vân tay. Máy có thể hỏi lưu "khóa đăng nhập" (passkey), bạn chọn lưu.</p><div class="bao n">Người biết mã PIN mở màn hình của máy này cũng có thể mở được phần mềm. Máy dùng chung thì đừng bật.</div></div>' : '<div class="nd chong"><div class="bao t">Máy đã nhận. Quét thêm một lần để thử mở khóa.</div></div>'}<div class="ft"><button class="nut" data-a="dong">Hủy</button>${b === 1 ? '<button class="nut chinh" form="f-km">Tiếp tục</button>' : b === 2 ? '<button class="nut chinh" data-a="shTao">🙂 Đăng ký với máy</button>' : '<button class="nut chinh" data-a="shThu">🙂 Quét thử</button>'}</div>`; };
 
 /* ── Hướng dẫn ── */
-MAN.hd = () => `<div class="chong">${[['Mỗi khi có thay đổi', 'Bấm nút <b>+</b> vàng, chọn <b>Thêm hộ mới</b>, <b>Thêm 1 nhân khẩu</b> hoặc <b>Ghi biến động</b>. Cũng có thể mở người đó ra (👁️) rồi bấm <b>🔄 Ghi biến động</b>. Người đi hẳn hoặc qua đời thì bấm 🗑️ và chọn lý do. Ghi nhầm thì vào <b>🔄 Biến động</b>, mở dòng đó và bấm <b>Hủy biến động</b>, mọi thứ trở về như trước.'], ['Quét giấy tờ', 'Bấm nút <b>+</b> rồi chọn <b>📷 Quét giấy tờ</b>. Với căn cước, nhanh và đúng nhất là quét <b>mã QR</b> trên thẻ. Giấy khai sinh, giấy tờ cư trú, văn bản xác minh thì chụp ảnh, chọn file PDF, Word hoặc dán chữ. Phần mềm tách sẵn họ tên, ngày sinh, số định danh, địa chỉ và cho biết người đó đã có trong danh sách chưa. Đọc từ ảnh có thể sai dấu, sai số nên phải soát lại từng ô, nhất là ô có ⚠️. Chưa bấm <b>Lưu</b> thì chưa ghi gì. Chữ viết tay và ảnh mờ đọc kém. Mục xác minh trong ✏️ của từng người cũng có nút quét riêng. Mọi việc đọc diễn ra trên máy này, không gửi ảnh đi đâu.'], ['Cuối kỳ báo cáo', `Kỳ tháng tính từ ngày ${S.cd.ngayChot} tháng trước đến hết ngày ${S.cd.ngayChot - 1 || 'cuối tháng'} tháng này. Bấm 📄, xem các dòng cảnh báo, bấm vào số tăng, giảm để kiểm tên từng người. Vào <b>Nhập số khác</b> để điền lưu trú, kiểm tra, xử lý vi phạm. Sau đó <b>📊 Xuất file</b> và <b>✅ Chốt kỳ</b>.`], ['Sửa thông tin sai', 'Bấm ✏️ cạnh tên người đó. Địa chỉ, số HSCT sửa ở <b>🏠 Chi tiết hộ</b>. Trước lần chốt kỳ đầu tiên, sửa chữa được coi là chỉnh số liệu gốc. Từ lần chốt sau, sửa chữa làm đổi số sẽ hiện thành <b>Đính chính dữ liệu</b> trong báo cáo.'], ['Dùng cả điện thoại và máy tính', 'Hai máy không tự nối với nhau. Làm xong ở máy này thì bấm 💾, tạo file rồi gửi sang máy kia và chọn file đó để gộp.'], ['Tìm nhanh', 'Gõ không dấu cũng được: <b>tran van</b>, <b>1234/56</b>, mấy số cuối căn cước, hay số điện thoại. Ghép được: <b>nguyen quang trung</b>.'], ['Đối tượng chú ý, xác minh', 'Bấm ✏️ ở người đó, chọn <b>Tình trạng đặc biệt</b> khác "Không" thì hiện đủ các ô hồ sơ, ảnh và nhật ký theo dõi. <b>Xác minh từ đơn vị khác</b> ghi được cho mọi người. Phần này không nằm trong file Excel xuất ra; mục nghiệp vụ của KV8 bạn điền trong Excel.'], ['Giữ an toàn', 'Dữ liệu chỉ nằm trên máy này và luôn được mã hóa. Quên mật khẩu thì không ai mở được, chỉ có thể nhận lại từ file sao lưu hoặc mã kích hoạt.']].map(([t, n]) => `<section class="khoi"><div class="t"><h2>${t}</h2></div><div class="n">${n}</div></section>`).join('')}</div>`;
+MAN.hd = () => `<div class="chong">${[['Mỗi khi có thay đổi', 'Bấm nút <b>+</b> vàng, chọn <b>Thêm hộ mới</b>, <b>Thêm 1 nhân khẩu</b> hoặc <b>Ghi biến động</b>. Cũng có thể mở người đó ra (👁️) rồi bấm <b>🔄 Ghi biến động</b>. Người đi hẳn hoặc qua đời thì bấm 🗑️ và chọn lý do. Ghi nhầm thì vào <b>🔄 Biến động</b>, mở dòng đó và bấm <b>Hủy biến động</b>, mọi thứ trở về như trước.'], ['Quét giấy tờ', 'Bấm nút <b>+</b> rồi chọn <b>📷 Quét giấy tờ</b>. Với căn cước, nhanh và đúng nhất là quét <b>mã QR</b> trên thẻ. Giấy khai sinh, giấy tờ cư trú, văn bản xác minh thì chụp ảnh, chọn file PDF, Word hoặc dán chữ. Phần mềm tách sẵn họ tên, ngày sinh, số định danh, địa chỉ và cho biết người đó đã có trong danh sách chưa. Đọc từ ảnh có thể sai dấu, sai số nên phải soát lại từng ô, nhất là ô có ⚠️. Chưa bấm <b>Lưu</b> thì chưa ghi gì. Chữ viết tay và ảnh mờ đọc kém. Mục xác minh trong ✏️ của từng người cũng có nút quét riêng. Mọi việc đọc diễn ra trên máy này, không gửi ảnh đi đâu.'], ['Cuối kỳ báo cáo', `Kỳ tháng tính từ ngày ${S.cd.ngayChot} tháng trước đến hết ngày ${S.cd.ngayChot - 1 || 'cuối tháng'} tháng này. Bấm 📄, xem các dòng cảnh báo, bấm vào số tăng, giảm để kiểm tên từng người. Vào <b>Nhập số khác</b> để điền lưu trú, kiểm tra, xử lý vi phạm. Sau đó <b>📊 Xuất file</b> và <b>✅ Chốt kỳ</b>.`], ['Sửa thông tin sai', 'Bấm ✏️ cạnh tên người đó. Địa chỉ, số HSCT sửa ở <b>🏠 Chi tiết hộ</b>. Trước lần chốt kỳ đầu tiên, sửa chữa được coi là chỉnh số liệu gốc. Từ lần chốt sau, sửa chữa làm đổi số sẽ hiện thành <b>Đính chính dữ liệu</b> trong báo cáo.'], ['Dùng cả điện thoại và máy tính', 'Hai máy không tự nối với nhau. Làm xong ở máy này thì bấm 💾, tạo file rồi gửi sang máy kia và chọn file đó để gộp.'], ['Tìm nhanh', 'Gõ không dấu cũng được: <b>tran van</b>, <b>1234/56</b>, mấy số cuối căn cước, hay số điện thoại. Ghép được: <b>nguyen quang trung</b>.'], ['Đối tượng chú ý, xác minh', 'Bấm ✏️ ở người đó, chọn <b>Tình trạng đặc biệt</b> khác "Không" thì hiện đủ các ô hồ sơ, ảnh và nhật ký theo dõi. <b>Xác minh từ đơn vị khác</b> ghi được cho mọi người. Phần này không nằm trong file Excel xuất ra; mục nghiệp vụ của KV8 bạn điền trong Excel.'], ['Mở bằng khuôn mặt, vân tay', 'Bấm 🔑 ở đầu trang rồi chọn <b>🙂 Bật trên máy này</b>, làm theo ba bước. Từ lần sau chỉ cần nhìn vào máy hoặc chạm vân tay. Phần mềm không chụp và không lưu khuôn mặt, việc nhận mặt do máy của bạn làm. Mật khẩu vẫn dùng được và vẫn phải nhớ. Ai biết mã PIN mở màn hình máy bạn thì cũng mở được, nên máy dùng chung thì đừng bật. Chức năng này chỉ có khi mở phần mềm từ trang web, bản tải về máy thì dùng mật khẩu.'], ['Giữ an toàn', 'Mục 🔑 có thêm lựa chọn <b>Khóa ngay khi rời phần mềm</b>. Nhập sai mật khẩu 5 lần thì phải chờ 30 giây, sai tiếp thì chờ lâu hơn. Dữ liệu chỉ nằm trên máy này và luôn được mã hóa. Quên mật khẩu thì không ai mở được, chỉ có thể nhận lại từ file sao lưu hoặc mã kích hoạt.']].map(([t, n]) => `<section class="khoi"><div class="t"><h2>${t}</h2></div><div class="n">${n}</div></section>`).join('')}</div>`;
 
 /* ───────── Chi tiết ───────── */
 const hang = (t, v, do_) => `<div class="detail-row"><div class="detail-label">${t}</div><div class="detail-val ${do_ ? 'do' : ''}">${v || '—'}</div></div>`;
@@ -2098,7 +2165,7 @@ function trangBD(ky) { const ds = S.e.filter(e => e.ky === ky).sort((a, b) => a.
 const trangNg = (ten, ds) => ({ ten: ten.slice(0, 31), tieuDe: [ten.toUpperCase(), `${S.cd.tenKP}, Phường ${S.cd.phuong}. Lập ngày ${hienNgay(homNay())}`], cot: [C('STT', 6, 'giua'), C('Họ và tên', 28), C('Ngày sinh', 12, 'giua'), C('Giới tính', 8, 'giua'), C('Số định danh', 16, 'so'), C('Diện', 18), C('Quan hệ với chủ hộ', 12), C('Chủ hộ', 26), C('Số hồ sơ cư trú', 16), C('Địa chỉ tại khu phố', 32), C('Nơi ở hiện tại', 36), C('Số điện thoại', 14, 'so'), C('Ghi chú', 34)], hang: ds.map(([p, g], i) => [i + 1, p.ten, hienNgay(p.ns), p.gt, p.cc, DIEN[p.dien], p.qh, N.tenChuHo(CM(), hoCua(p)), hoCua(p)?.so, dc(p), p.noHT, p.sdt, g || p.gc]) });
 const TRANGDS = { so: () => [trangSo()], tam: () => [trangTam()], cdk: () => [trangCDK()], vang: () => [trangVang()], ho: () => [trangHo()], nam: () => [trangNam()], het: () => [trangSo(), trangTam(), trangCDK(), trangVang(), trangHo(), trangNam()] };
 const TENDS = { so: 'So thuong tru', tam: 'Danh sach tam tru', cdk: 'Danh sach chua du dieu kien', vang: 'Danh sach o noi khac', ho: 'Danh sach chu ho', nam: 'Tong hop theo thang', het: 'Nhan khau toan bo' };
-function inRa(html) { $('#in').innerHTML = html; setTimeout(() => print(), 60); }
+function inRa(html) { $('#in').innerHTML = html; setTimeout(() => { mien(); print(); }, 60); }
 
 /* ───────── Hành động ───────── */
 const HD = {
@@ -2144,7 +2211,7 @@ const HD = {
     const b = layBC(V.ky), o = $('#in'); bangMau(b, V.bieu, V.ky, 0); const n = [0, ...mau['khung' + V.bieu].ngat, 999];
     o.innerHTML = n.slice(1).map((d, i) => `<div class="bm">${bangMau(b, V.bieu, V.ky, 0, n[i] + 1, d)}</div>`).join(''); o.className = 'do';
     for (const t of $$('table', o)) t.style.zoom = Math.min(1.15, 1040 / t.offsetWidth, 700 / t.offsetHeight).toFixed(3);      // vừa một trang A4 ngang
-    o.className = ''; setTimeout(() => print(), 60);
+    o.className = ''; setTimeout(() => { mien(); print(); }, 60);
   },
   inHo: e => { const x = CM().h.get(e.dataset.id), s = songHo(x.id); inRa(`<h1>THÔNG TIN HỘ GIA ĐÌNH</h1><p>${h(x.dc)}${x.so ? '. Số hồ sơ cư trú: ' + h(x.so) : ''}. In ngày ${hienNgay(homNay())}</p><table class="ds-in"><thead><tr>${['STT', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Số định danh', 'Quan hệ', 'Diện', 'Nơi ở hiện tại', 'Điện thoại', 'Ghi chú khi kiểm tra'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${s.map((p, i) => `<tr><td>${i + 1}</td><td>${h(p.ten)}</td><td>${hienNgay(p.ns)}</td><td>${h(p.gt)}</td><td>${h(p.cc)}</td><td>${h(p.qh)}</td><td>${h(DIEN[p.dien])}</td><td>${h(p.vang ? p.noHT : '')}</td><td>${h(p.sdt)}</td><td></td></tr>`).join('')}</tbody></table>`); },
   chotKy: async () => { const ky = V.ky, b = layBC(ky), den = b.bc.den, som = homNay() <= den; if (!await hoi(`Chốt kỳ ${tenKy(ky)}?`, `${som ? `<div class="bao n" style="margin-bottom:10px">Kỳ này đến hết ngày ${hienNgay(den)} mới kết thúc. Chốt sớm thì biến động ghi thêm sẽ tính sang kỳ sau.</div>` : ''}Số liệu được giữ nguyên làm "kỳ trước" cho tháng sau.${b.canhBao.length || b.bc.khongRo.length ? ' Hiện còn cảnh báo chưa xử lý.' : ''}`, 'Chốt kỳ')) return; N.chotKy(S, ky, mau); doi(); nhac(`Đã chốt kỳ ${tenKy(ky)}`); },
@@ -2180,9 +2247,9 @@ const FORM = {
   suaO: (o, l) => { const t = o.v.replace(/[.\s]/g, ''); if (t !== '' && !/^\d+$/.test(t)) throw new Error('Chỉ nhập chữ số'); N.datTay(S, V.ky, l.dl.ref, t === '' ? null : +t); dongLop(); doi(); },
   xuatBC: async o => { const ky = V.ky; V.ngayLap = ngayTuO(o.ngay, 'ngày ký', 2) || homNay(); const b = N.soLieuBieu(S, ky, mau), u = await XL.ghiMau(mau, b, N.chuTheoKy(S, ky, V.ngayLap)); dongRoi(1, () => giaoTep(cat(`Bao cao CT12 KV8 ${S.cd.tenNgan} thang ${tenKy(ky)}.xlsx`), u, XLSX_)); },
   cai: o => { const c = { ...S.cd }; for (const k in o) c[k] = o[k]; c.ngayChot = +o.ngayChot; c.nhacHan = +o.nhacHan; c.khoaSau = +o.khoaSau; if (!(c.ngayChot >= 1 && c.ngayChot <= 28)) throw new Error('Ngày chốt phải từ 1 đến 28'); if (!(c.nhacHan >= 0 && c.nhacHan <= 365)) throw new Error('Số ngày nhắc trước không đúng'); if (!(c.khoaSau >= 1 && c.khoaSau <= 240)) throw new Error('Số phút tự khóa phải từ 1 đến 240'); if (c.ngayChot !== S.cd.ngayChot && N.kyDaChot(S)) throw new Error('Đã có kỳ được chốt nên không đổi ngày chốt được nữa'); if (c.ngayChot !== S.cd.ngayChot) for (const e of S.e) if (e.ky) { e.ky = N.kyCua(e.ngay, c.ngayChot); e.u = S.t; } c.u = ++S.t; S.cd = c; doi(); nhac('Đã lưu cài đặt'); },
-  doiMK: async (o, l, f) => { if (o.moi.length < 8) throw new Error('Mật khẩu mới cần ít nhất 8 ký tự'); if (o.moi !== o.moi2) throw new Error('Hai lần nhập mật khẩu mới không khớp nhau'); if (!await KHO.thu(o.cu)) throw new Error('Mật khẩu hiện tại không đúng'); await KHO.doiMatKhau(o.moi); dongLop(); nhac('Đã đổi mật khẩu'); },
-  xoaMay: async o => { if (!await KHO.thu(o.mk)) throw new Error('Mật khẩu không đúng'); dongHet(); S = mau = null; await KHO.xoaHet(); manKhoa(); },
-  moKhoa: async o => { const r = await KHO.mo(o.mk); vao(r); },
+  doiMK: async (o, l, f) => { if (o.moi.length < 8) throw new Error('Mật khẩu mới cần ít nhất 8 ký tự'); if (o.moi !== o.moi2) throw new Error('Hai lần nhập mật khẩu mới không khớp nhau'); await KHO.thu(o.cu); await KHO.doiMatKhau(o.moi); dongLop(); nhac('Đã đổi mật khẩu'); },
+  xoaMay: async o => { await KHO.thu(o.mk); donSach(); await xoaMayNay(); await manKhoa(); nhac('Đã xóa dữ liệu trên máy này'); },
+  moKhoa: async o => { const r = await KHO.mo(o.mk); SH.dung(); vao(r); goiYKM(); },
   kichHoat: async o => { if (N.chuanMa(o.ma).length !== 20) throw new Error('Mã kích hoạt gồm 20 ký tự, chia 5 nhóm'); kiemMK(o); const g = await KHO.moGoiNhung(goi(), o.ma); await KHO.khoiTao(o.mk, g.S, g.mau); navigator.storage?.persist?.(); vao({ S: g.S, mau: g.mau }); nhac('Đã mở phần mềm trên máy này'); },
   nhanFile: async (o, l, f) => { const t = f.tep; if (!t) throw new Error('Chưa chọn file sao lưu'); const g = await KHO.moSaoLuu(await t.text(), o.mkf); if (await KHO.coDuLieu() && !await hoi('Thay dữ liệu trên máy này?', 'Dữ liệu đang có trên máy này sẽ bị thay bằng dữ liệu trong bản sao lưu. Nếu máy này có thay đổi chưa sao lưu, hãy mở khóa rồi dùng nút 💾 để gộp hai bên.', 'Đồng ý thay thế', 1)) return; await KHO.khoiTao(o.mkf, g.S, g.mau); vao(g); nhac('Đã nhận dữ liệu. Máy này dùng chung mật khẩu với máy cũ'); },
   gopFile: async (o, l) => { const g = await KHO.moSaoLuu(l.dl.chu, o.mkf); if (o.cach === 'thay') { S = g.S; S.t = Math.max(S.t, Date.now()); dongLop(); doi(); return nhac('Đã thay bằng dữ liệu trong file'); } const r = N.gop(S, g.S); S = r.S; dongLop(); doi(); nhac(r.kq.them || r.kq.moi ? `Đã gộp: thêm ${so(r.kq.them)} mục, cập nhật ${so(r.kq.moi)} mục` : 'Hai máy đã giống nhau, không có gì mới'); },
@@ -2364,28 +2431,56 @@ document.addEventListener('toggle', e => { if (e.target.matches?.('details[data-
 
 /* ───────── Khóa, mở ───────── */
 const goi = () => { const t = $('#goi').textContent.trim(); return t.startsWith('{') ? JSON.parse(t) : null; };
-function vao(r) { S = r.S; mau = r.mau; cm = kiem = thu = bcNho = tkNho = null; khoaLuc = Date.now(); Object.assign(V, { tim: '', loc: 'o', adv: {}, tr: 1, bdKy: '', ky: '', nhomLoi: '', bcXem: 'tat' }); V.bat.clear(); V.mo.clear(); V.dongTam.clear(); app.innerHTML = ''; veNha(); scrollTo(0, 0); }
-async function khoaMay() { if (!S) return; await KHO.ghiNgay(); while (lop.length) boLopTren(); dangLui = 0; history.replaceState(null, ''); S = mau = cm = kiem = thu = bcNho = tkNho = null; nhomNay = []; KHO.dongKhoa(); QUET.dong(); $('#in').innerHTML = ''; $('#bao').innerHTML = ''; manKhoa(); }
+function vao(r) { S = r.S; mau = r.mau; cm = kiem = thu = bcNho = tkNho = null; khoaLuc = Date.now(); Object.assign(V, { tim: '', loc: 'o', adv: {}, tr: 1, bdKy: '', ky: '', nhomLoi: '', bcXem: 'tat' }); V.bat.clear(); V.mo.clear(); V.dongTam.clear(); app.innerHTML = ''; veNha(); scrollTo(0, 0); KM.roi = false; napKM().catch(e => console.warn(e)); }
+/* Gợi ý một lần cho máy dùng được khuôn mặt mà chưa bật */
+async function goiYKM() { try { const t = await napKM(); if (KM.co || KM.lyDo || t.goiYKM || !S) return; await KHO.datTt({ goiYKM: 1 }); nhac('Máy này mở khóa được bằng khuôn mặt, vân tay', 'Bật', () => { moTam('mk'); HD.shBat(); }); } catch (e) { console.warn(e); } }
+/* Rời phần mềm thì khóa ngay, trừ lúc đang chọn tệp, chụp ảnh hoặc máy đang hỏi khuôn mặt */
+let mienRoi = 0, dangKhoa = 0, hoiLai = 0; const mien = () => { mienRoi = Date.now() + 6e5; }, hetMien = () => { mienRoi = Math.min(mienRoi, Date.now() + 2000); };
+document.addEventListener('click', e => { if (e.target.matches?.('input[type=file]')) mien(); }, true); addEventListener('beforeprint', mien);
+for (const t of ['change', 'cancel']) document.addEventListener(t, e => { if (e.target.type === 'file') hetMien(); }, true);
+/* Khóa vì rời đi thì lúc quay lại tự hỏi khuôn mặt một lần */
+const quayLai = () => { if (hoiLai && !S && !dangKhoa && !document.hidden) { hoiLai = 0; moMat(1); } };
+async function khoaMay() { if (!S || dangKhoa) return; dangKhoa = 1; app.style.visibility = lopEl.style.visibility = 'hidden'; SH.dung(); try { await khoaMay_(); } finally { dangKhoa = 0; app.style.visibility = lopEl.style.visibility = ''; quayLai(); } }
+async function khoaMay_() { await KHO.ghiNgay(); donSach(); KHO.dongKhoa(); await manKhoa(); }
+/* Đóng mọi tấm, xóa dữ liệu đã giải mã khỏi bộ nhớ và khỏi trang */
+function donSach() { while (lop.length) boLopTren(); dangLui = 0; history.replaceState(null, ''); S = mau = cm = kiem = thu = bcNho = tkNho = null; nhomNay = []; QUET.dong(); $('#in').innerHTML = ''; $('#bao').innerHTML = ''; app.innerHTML = ''; }
 const oMK = (ten, nhan, tu, them) => `<label class="o"><span>${nhan}</span><input type="password" name="${ten}" autocomplete="${tu}" required ${them || ''}></label>`;
 const bia = (tieu, phu, than, chu) => `<div class="man-khoa"><div class="lock-box"><div class="lock-icon">🔒</div><h2>${tieu}</h2><p class="lock-sub">${phu}</p>${than}${(chu || []).map(c => `<p class="lock-note">${c}</p>`).join('')}</div></div>`;
 const CHU_MH = '🔐 Toàn bộ dữ liệu được mã hóa thật bằng AES-256-GCM, khóa suy ra từ mật khẩu của bạn qua PBKDF2 (600.000 vòng lặp). Quên mật khẩu thì không ai mở được dữ liệu trên máy này. Hãy ghi nhớ hoặc cất mật khẩu ở nơi an toàn.';
 const CHU_LUU = '💾 Dữ liệu lưu ngay trên trình duyệt của máy này, không cần mạng. Dùng nút 💾 ở đầu trang để chuyển dữ liệu sang máy khác.';
 async function manKhoa(kieu) {
-  let co; const hong = (t, p) => { app.innerHTML = bia('Không mở được phần mềm ở đây', '', `<div class="bao x" style="text-align:left"><b>${t}</b><span>${p}</span></div>`); };
-  try { co = await KHO.coDuLieu(); } catch (e) { return hong('Trình duyệt không cho lưu dữ liệu', 'Hãy tắt chế độ ẩn danh, hoặc lưu file về máy rồi mở bằng Chrome, Edge, Safari bản mới.'); }
+  let co, sh; const hong = (t, p) => { app.innerHTML = bia('Không mở được phần mềm ở đây', '', `<div class="bao x" style="text-align:left"><b>${t}</b><span>${p}</span></div>`); };
+  try { co = await KHO.coDuLieu(); sh = co && await KHO.coSH(); } catch (e) { return hong('Trình duyệt không cho lưu dữ liệu', 'Hãy tắt chế độ ẩn danh, hoặc lưu file về máy rồi mở bằng Chrome, Edge, Safari bản mới.'); }
   if (!goc_()) return hong('Trình duyệt quá cũ', 'Cần Chrome 103, Edge 103, Safari 16.4 trở lên. Hãy cập nhật trình duyệt.');
   const dangChay = '<div class="vach" hidden><i></i></div><div class="bao x loi" hidden role="alert"></div>';
   if (kieu === 'file' || (!co && !goi())) app.innerHTML = bia('Nhập từ bản sao lưu', 'Chọn file sao lưu lấy từ nút 💾 ở máy đang dùng phần mềm để đồng bộ dữ liệu sang máy này.', `<form data-f="nhanFile"><label class="nut" tabindex="0">📂 Chọn file sao lưu<input type="file" hidden data-i="chonTep"></label><p class="nho mo ten-tep"></p>${oMK('mkf', 'Mật khẩu của máy đã tạo file', 'current-password')}${dangChay}<button class="nut chinh">⇄ Đồng bộ vào máy này</button>${co || goi() ? `<button type="button" class="lock-link" data-a="dungMa">← Quay lại ${co ? 'nhập mật khẩu' : 'nhập mã kích hoạt'}</button>` : ''}</form>`);
-  else if (co) app.innerHTML = bia('Nhập mật khẩu', 'Dữ liệu đã được mã hóa — nhập đúng mật khẩu để giải mã và mở phần mềm.', `<form data-f="moKhoa">${oMK('mk', 'Mật khẩu', 'current-password', 'autofocus')}${dangChay}<button class="nut chinh">🔓 Mở khóa</button><button type="button" class="lock-link" data-a="dungFile">⇄ Nhập từ bản sao lưu (đồng bộ từ thiết bị khác)</button><details><summary class="lock-link" style="cursor:pointer;display:block">Quên mật khẩu</summary><p class="nho mo" style="margin:6px 0 10px">Không ai khôi phục được mật khẩu. Bạn có thể xóa dữ liệu trên máy này rồi kích hoạt lại, hoặc nhập từ bản sao lưu. Những gì chưa sao lưu sẽ mất.</p><button type="button" class="nut xoa gon" data-a="quenMK" style="width:100%">Xóa và làm lại từ đầu</button></details></form>`, [CHU_MH, CHU_LUU]);
+  else if (co) app.innerHTML = bia(sh ? 'Mở khóa' : 'Nhập mật khẩu', sh ? 'Dữ liệu đã được mã hóa. Nhìn vào máy, chạm vân tay hoặc nhập mật khẩu để mở.' : 'Dữ liệu đã được mã hóa — nhập đúng mật khẩu để giải mã và mở phần mềm.', `<form data-f="moKhoa">${sh ? '<button type="button" class="nut chinh" data-a="moSH">🙂 Khuôn mặt hoặc vân tay</button><p class="lock-hoac">hoặc</p>' : ''}${oMK('mk', 'Mật khẩu', 'current-password', sh ? '' : 'autofocus')}${dangChay}<button class="nut ${sh ? '' : 'chinh'}">🔓 Mở ${sh ? 'bằng mật khẩu' : 'khóa'}</button><button type="button" class="lock-link" data-a="dungFile">⇄ Nhập từ bản sao lưu (đồng bộ từ thiết bị khác)</button><details><summary class="lock-link" style="cursor:pointer;display:block">Quên mật khẩu</summary><p class="nho mo" style="margin:6px 0 10px">Không ai khôi phục được mật khẩu. Bạn có thể xóa dữ liệu trên máy này rồi kích hoạt lại, hoặc nhập từ bản sao lưu. Những gì chưa sao lưu sẽ mất.</p><button type="button" class="nut xoa gon" data-a="quenMK" style="width:100%">Xóa và làm lại từ đầu</button></details></form>`, [CHU_MH, CHU_LUU]);
   else app.innerHTML = bia('Kích hoạt trên máy này', 'Lần đầu mở trên máy này. Nhập mã kích hoạt, rồi đặt mật khẩu riêng cho máy.', `<form data-f="kichHoat"><label class="o"><span>Mã kích hoạt (20 ký tự)</span><input type="text" name="ma" class="so" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" data-i="oMa" style="letter-spacing:0" required></label>${oMK('mk', 'Mật khẩu mới, ít nhất 8 ký tự', 'new-password', 'minlength="8"')}${oMK('mk2', 'Nhập lại mật khẩu', 'new-password')}${dangChay}<button class="nut chinh">🔓 Kích hoạt</button><button type="button" class="lock-link" data-a="dungFile">⇄ Nhập từ bản sao lưu (đồng bộ từ thiết bị khác)</button></form>`, [CHU_MH, CHU_LUU]);
   $('[autofocus]', app)?.focus();
 }
 const goc_ = () => !!(globalThis.crypto?.subtle && globalThis.CompressionStream && globalThis.DecompressionStream);
 NHAPO.oMa = (e, ev) => { if (ev.inputType && ev.inputType.startsWith('delete')) return; const s = N.chuanMa(e.value).slice(0, 20); e.value = (s.match(/.{1,4}/g) || []).join('-'); };
+Object.assign(HD, {
+  shBat: () => moLop(lopKM, { b: 1, khongTat: 1, khiDong() { SH.dung(); if (this.id && !this.xong) SH.bo(this.id); } }, 'nhoi'),
+  shTao: async () => { const l = lop[lop.length - 1]; let id; try { id = await SH.dangKy(); } catch (e) { if (e.dung) return; throw e; } if (!lop.includes(l)) return SH.bo(id); Object.assign(l.dl, { id, muoi: N.b64(N.ngauNhien(32)), b: 3 }); veLop(l); },
+  shThu: async () => { const l = lop[lop.length - 1], d = l.dl; let kk; try { kk = await SH.hoi(d.id, d.muoi); } catch (e) { if (e.dung) return; if (!e.khongCo) throw e; KM.hong = e.message + '.'; return dongRoi(1, () => { veKM(); loi(e); }); } if (!lop.includes(l) || !S) return; await KHO.batSH(kk, d.id, d.muoi); d.xong = 1; dongRoi(1, () => { veKM(); nhac('Đã bật mở khóa bằng khuôn mặt, vân tay'); }); },
+  shTat: async () => { if (!await hoi('Tắt khuôn mặt, vân tay?', 'Từ lần sau máy này mở phần mềm bằng mật khẩu. Hãy chắc chắn bạn còn nhớ mật khẩu.', 'Tắt', 1)) return; const id = KM.ma; await KHO.tatSH(); SH.bo(id); await napKM(); veKM(); nhac('Đã tắt mở khóa bằng khuôn mặt, vân tay'); },
+  moSH: () => moMat(),
+});
+/* Vẽ lại mục 🔑 và cuộn lên đầu để thấy ngay trạng thái mới */
+const veKM = () => { veTab(); const t = $('#o-km')?.closest('.nd'); if (t) t.scrollTop = 0; };
+FORM.shMK = async (o, l) => { await KHO.thu(o.mk); l.dl.b = 2; veLop(l); };
+DOI.khoaRoi = async e => { KM.roi = e.checked; await KHO.datTt({ khoaRoi: e.checked }); nhac(e.checked ? 'Đã bật khóa khi rời phần mềm' : 'Đã tắt khóa khi rời phần mềm'); };
+/* Mở khóa bằng khuôn mặt. `tu`: phần mềm tự hỏi lúc mở lên, không được thì im lặng chờ người dùng bấm */
+async function moMat(tu) {
+  const b = await KHO.coSH(), o = $('.loi', app); if (!b || S) return; if (o) o.hidden = true;
+  try { const kk = await SH.hoi(b.id, b.muoi); if (!S) vao(await KHO.moSH(kk)); } catch (e) { if (S || e.dung || (tu && e.huy)) return; const x = $('.loi', app); if (x) { x.textContent = e.message; x.hidden = false; } else loi(e); }
+}
 HD.dungFile = () => { manKhoa('file'); }; HD.dungMa = () => { manKhoa(); };
-HD.quenMK = async () => { if (!await hoi('Xóa dữ liệu trên máy này?', 'Mọi thay đổi chưa sao lưu sẽ mất và không lấy lại được.', 'Xóa', 1)) return; await KHO.xoaHet(); setTimeout(() => manKhoa(), 80); };
+HD.quenMK = async () => { if (!await hoi('Xóa dữ liệu trên máy này?', 'Mọi thay đổi chưa sao lưu sẽ mất và không lấy lại được.', 'Xóa', 1)) return; await xoaMayNay(); setTimeout(() => manKhoa(), 80); };
+const xoaMayNay = async () => { const b = await KHO.coSH().catch(() => 0); SH.dung(); await KHO.xoaHet(); if (b) SH.bo(b.id); };
 KHO.theo(() => S, e => nhac('Chưa lưu được: ' + (e.name === 'QuotaExceededError' ? 'máy hết chỗ trống' : e.message), '', null, 1));
-document.addEventListener('visibilitychange', () => { if (document.hidden) KHO.ghiNgay(); else if (S && Date.now() - khoaLuc > S.cd.khoaSau * 6e4) khoaMay(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S && KM.roi && Date.now() > mienRoi && !SH.dangChay()) { hoiLai = 1; khoaMay(); } else KHO.ghiNgay(); } else { hetMien(); quayLai(); if (S && Date.now() - khoaLuc > S.cd.khoaSau * 6e4) khoaMay(); } });
 addEventListener('pagehide', () => KHO.ghiNgay());
 addEventListener('beforeunload', e => { if (KHO.conCho()) { KHO.ghiNgay(); e.preventDefault(); } });
 addEventListener('pointermove', () => { khoaLuc = Date.now(); }, { passive: true });
@@ -2395,7 +2490,7 @@ setInterval(() => { if (S && Date.now() - khoaLuc > S.cd.khoaSau * 6e4) khoaMay(
 async function chay() {
   history.replaceState(null, '');
   if (navigator.locks) { let giu; const duoc = await new Promise(ok => navigator.locks.request('nhan-ho-khau', { ifAvailable: true }, k => { ok(!!k); return k ? new Promise(() => {}) : undefined; }).catch(() => ok(true))); if (!duoc) { app.innerHTML = bia('Đang mở ở thẻ khác', 'Phần mềm đang mở ở một thẻ khác. Hãy dùng thẻ đó, hoặc đóng nó rồi tải lại trang này.', '<button class="nut chinh" onclick="location.reload()">Tải lại</button>'); return; } }
-  await manKhoa();
+  await manKhoa(); if (await KHO.coSH().catch(() => 0)) moMat(1);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 chay().catch(e => { app.innerHTML = bia('Không mở được phần mềm', h(e.message), ''); });

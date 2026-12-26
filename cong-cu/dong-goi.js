@@ -3,7 +3,7 @@
    Dùng: node dong-goi.js [gói mã hóa khác] [nơi ghi khác] */
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), g = path.join(__dirname, '..', 'nguon'), doc = f => fs.readFileSync(path.join(g, f), 'utf8');
 const [, , goi, ra] = process.argv, r = path.join(__dirname, '..');
-const ma = ['loi.js', 'xlsx.js', 'nhap.js', 'kho.js', 'boc-tin.js', 'doc-giay.js', 'giao-dien.js'].map(doc).join('\n');
+const ma = ['loi.js', 'xlsx.js', 'nhap.js', 'kho.js', 'sinh-hoc.js', 'boc-tin.js', 'doc-giay.js', 'giao-dien.js'].map(doc).join('\n');
 if (/<\/script/i.test(ma)) throw new Error('Mã nguồn chứa thẻ đóng script');
 const g1 = fs.readFileSync(goi || path.join(g, 'goi-ma-hoa.json'), 'utf8'); JSON.parse(g1);
 /* Bộ đọc ảnh nhúng dạng nén, chỉ giải nén khi bấm quét. Giấy phép từng thư viện: nguon/thu-vien/GIAY-PHEP.md */

@@ -7,7 +7,7 @@ Phần mềm một tệp (`index.html`), chạy trên điện thoại và máy t
 Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, thẻ hộ bấm mở, nút **+** vàng, tấm trượt từ dưới lên). Giữ đúng kiểu này khi sửa.
 
 - **Trang chính**: các ô thống kê, ô tìm, nút lọc theo diện, danh sách hộ. Bấm vào hộ để xem từng người, cạnh mỗi người có 👁️ chi tiết, ✏️ sửa, 🗑️ xóa.
-- **Đầu trang**: 💾 sao lưu, 📊 xuất nhập Excel, 📄 báo cáo CT12, KV8, CV777, 🔑 đổi mật khẩu, 🔒 khóa.
+- **Đầu trang**: 💾 sao lưu, 📊 xuất nhập Excel, 📄 báo cáo CT12, KV8, CV777, 🔑 mật khẩu, khuôn mặt, tự khóa, 🔒 khóa ngay.
 - **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
 
 ## Dùng hằng ngày
@@ -28,6 +28,17 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - **Độ tin cậy**: mã QR đúng từng chữ. Đọc chữ từ ảnh có thể sai dấu, sai số; ô nghi sai có ⚠️. Số định danh được đối chiếu với năm sinh, giới tính. Chữ viết tay, ảnh nhòe đọc kém.
 - **Riêng tư**: mọi thứ chạy trên máy, không gửi ảnh đi đâu. Ảnh căn cước không được lưu. Ảnh văn bản xác minh chỉ lưu khi để dấu tích đính kèm.
 - **Máy cũ**: đọc chữ cần Chrome từ bản 91, Safari từ 16.4. Camera quét QR cần mở phần mềm từ trang web (https); mở từ tệp đã tải về trên điện thoại thì dùng nút chụp ảnh.
+
+## Khóa phần mềm
+
+- **Mật khẩu**: bắt buộc trên mỗi máy, ít nhất 8 ký tự. Sai 5 lần thì chờ 30 giây, mỗi lần sai tiếp chờ gấp đôi, lâu nhất 15 phút. Mở được thì đếm lại từ đầu.
+- **Khuôn mặt, vân tay**: bật ở 🔑, theo ba bước (nhập mật khẩu, đăng ký với máy, quét thử). Mật khẩu luôn dùng được.
+  - Dùng chức năng khóa đăng nhập của máy (WebAuthn, phần mở rộng PRF). Máy nhận ra chủ thì trả về một bí mật; bí mật đó mở bản khóa dữ liệu thứ hai (`sh` trong kho trên máy). Không có bí mật thì dữ liệu vẫn là mã hóa, nên đây là khóa thật, không chỉ là màn hình che.
+  - Máy không trả được bí mật thì phần mềm không cho bật. Giữ đúng nguyên tắc này khi sửa.
+  - Phần mềm không chụp, không lưu khuôn mặt. Người biết mã PIN mở màn hình máy cũng mở được.
+  - Chỉ chạy khi mở từ trang web (https). Mở từ tệp tải về hoặc mở trong Zalo, Facebook thì dùng mật khẩu.
+  - Cần iPhone iOS 18 trở lên, Android có Chrome mới, hoặc Windows 11 bản cập nhật 2026 có Windows Hello. Chưa thử trên máy thật.
+- **Tự khóa**: sau số phút không dùng (Cài đặt, mặc định 10). Mục 🔑 có thêm "Khóa ngay khi rời phần mềm", mặc định tắt; không khóa lúc đang chụp ảnh, chọn tệp hoặc in.
 
 ## Cách tính báo cáo
 
@@ -53,7 +64,8 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 | `nguon/loi.js` | Ngày tháng, địa bàn, biến động, báo cáo, kiểm tra dữ liệu, gộp máy, mã hóa |
 | `nguon/xlsx.js` | Đọc, ghi Excel; điền mẫu CT12, KV8, CV777 |
 | `nguon/nhap.js` | Đọc file quản lý của khu phố hoặc danh sách bất kỳ, so với dữ liệu đang có |
-| `nguon/kho.js` | Cất dữ liệu đã mã hóa trên máy, sao lưu |
+| `nguon/kho.js` | Cất dữ liệu đã mã hóa trên máy, mở khóa, chờ khi sai mật khẩu, sao lưu |
+| `nguon/sinh-hoc.js` | Hỏi khuôn mặt, vân tay của máy và rút khóa từ bí mật máy trả về |
 | `nguon/boc-tin.js` | Tách họ tên, ngày sinh, số định danh, địa chỉ… từ mã QR hoặc từ chữ |
 | `nguon/doc-giay.js` | Mở ảnh, PDF, Word; gọi bộ đọc; gom các trang thành từng người |
 | `nguon/quet-may.js` | Chạy ở luồng phụ: cân sáng, xoay thẳng, đọc chữ, đọc mã QR |
