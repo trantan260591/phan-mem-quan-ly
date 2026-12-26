@@ -101,17 +101,24 @@ function tachNha(dc) {
   s = s.split(',')[0].replace(/\s*[-–.]\s*(khu phố|kp|khu)\b.*$/i, '');
   const m = s.match(/^([0-9][0-9A-Za-zĐđ\/.\-]*(?:\s+bis)?)(?=\s)\s*[-–]?\s*(.*)$/i);
   let so = m ? m[1].toUpperCase().replace(/\s+/g, ' ') : '', duong = (m ? m[2] : s).replace(/^(đường|đ\.)\s+/i, '').replace(/[\s.\-–]+$/, '').trim();
-  duong = duong.replace(/\s*,?\s*(tổ|khu phố|kp)\s*\d+.*$/i, '');
+  duong = duong.replace(/\s*[,\-–]?\s*(tổ|khu ph[oôố]|kp)\s*\d+.*$/i, '');
   if (duong === duong.toUpperCase()) duong = duong.toLowerCase().replace(/(^|\s)(\S)/g, (a, b, c) => b + c.toUpperCase());
   return { so, duong, khoa: khongDau(duong) + '|' + so };
 }
-/* Địa chỉ nằm trên đường không thuộc khu phố? Chỉ trả lời "có" khi chắc: có số nhà, có tên đường, và tên đường không giống đường nào của khu phố
-   (kể cả gõ sai một, hai chữ). Nguyễn Văn Lượng thì không kết luận: giấy tờ cũ ghi lẫn với Thống Nhất. */
+/* Địa chỉ ở trong hay ngoài khu phố? Trả 'ngoai', 'trong', hoặc '' khi không chắc.
+   Cài đặt duongKP ghi từng đường, có thể kèm bên chẵn lẻ, số bắt đầu, và số cũ bắt đầu: "Đường A chẵn từ 386, Đường B lẻ từ 1351 số cũ từ 1329, Đường C".
+   - Đường không giống đường nào của khu phố (kể cả gõ sai một, hai chữ): ngoài. Riêng Nguyễn Văn Lượng không kết luận vì giấy tờ cũ ghi lẫn với Thống Nhất.
+   - Số ngay trước số bắt đầu: ngoài, trừ khi có thể là số cũ. Số nhỏ hơn một nửa là kiểu số cũ theo hẻm nên không kết luận. */
 const saiChu = (a, b) => { let d = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const e = [i]; for (let j = 1; j <= b.length; j++) e[j] = Math.min(d[j] + 1, e[j - 1] + 1, d[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); d = e; } return d[b.length]; };
-function ngoaiKhuPho(dc, cd) {
-  const ds = String(cd.duongKP ?? CD_MAC_DINH.duongKP).split(',').map(x => khongDau(x).replace(/^duong /, '')).filter(Boolean), { so, duong } = tachNha(dc), k = khongDau(duong).replace(/^duong /, '').replace(/\W+$/, '');
-  if (!ds.length || !so || !/[a-z]{2}/.test(k) || /^(khu pho|kp|to|phuong) ?\d*$/.test(k) || /nguyen van luong/.test(k)) return false;
-  return !ds.some(d => k.includes(d) || saiChu(k.slice(0, d.length + 2), d) <= (d.length > 9 ? 2 : d.length > 6 ? 1 : 0));
+const DUONG_CU = 'Quang Trung, Phan Văn Trị, Thống Nhất'; // cách ghi mặc định trước khi có số bắt đầu
+const duongKP = cd => cd.duongKP == null || cd.duongKP === DUONG_CU ? CD_MAC_DINH.duongKP : String(cd.duongKP);
+function xepDiaBan(dc, cd) {
+  const ds = duongKP(cd).split(',').map(x => khongDau(x).replace(/^duong /, '').match(/^(.*?)(?: (chan|le))?(?: tu (?:so )?(\d+))?(?: so cu tu (\d+))?$/)).filter(m => m && m[1]);
+  const { so, duong } = tachNha(dc), k = khongDau(duong).replace(/^duong /, '').replace(/\W+$/, '');
+  if (!ds.length || !so || !/[a-z]{2}/.test(k) || /^(khu pho|kp|to|phuong) ?\d*$/.test(k) || /nguyen van luong/.test(k)) return '';
+  const m = ds.find(([, d]) => k.includes(d) || saiChu(k.slice(0, d.length + 2), d) <= (d.length > 9 ? 2 : d.length > 6 ? 1 : 0)); if (!m) return 'ngoai';
+  const n = parseInt(so, 10), tu = +m[3] || 0, cu = +m[4] || tu; if (!tu) return '';
+  return n >= tu ? (m[2] && (n % 2 ? 'le' : 'chan') !== m[2] ? '' : 'trong') : n >= tu / 2 && n < cu ? 'ngoai' : '';
 }
 function soSanhSo(a, b) {
   const x = String(a).match(/\d+|[A-Za-z]+/g) || [], y = String(b).match(/\d+|[A-Za-z]+/g) || [];
@@ -179,7 +186,7 @@ const LOAI = {
 };
 
 const CD_MAC_DINH = {
-  tenKP: 'Khu phố 10', soKP: '10', phuong: 'Gò Vấp', tinh: 'Thành phố Hồ Chí Minh', ngayChot: 10, canBo: '', lanhDao: '', duongKP: 'Quang Trung, Phan Văn Trị, Thống Nhất',
+  tenKP: 'Khu phố 10', soKP: '10', phuong: 'Gò Vấp', tinh: 'Thành phố Hồ Chí Minh', ngayChot: 10, canBo: '', lanhDao: '', duongKP: 'Quang Trung chẵn từ 386, Phan Văn Trị lẻ từ 1351 số cũ từ 1329, Thống Nhất',
   cachHoVang: 'het', nhacHan: 30, khoaSau: 10, tenNgan: 'KP10',
   mauCT12: 'Mẫu CT12 ban hành\n theo TT số 53/2025/TT-BCA\nngày 01/7/2025',
 };
@@ -624,7 +631,8 @@ const LOI = {
   hetHan: ['Tạm trú đã hết hạn', 'Gia hạn hoặc xóa tạm trú cho đúng thực tế', 1],
   sapHan: ['Tạm trú sắp hết hạn', 'Nhắc người dân làm thủ tục gia hạn trước ít nhất 15 ngày', 1],
   tvHet: ['Tạm vắng đã quá ngày hẹn về', 'Xác minh và kết thúc tạm vắng nếu đã về', 1],
-  ngoaiKP: ['Địa chỉ không thuộc khu phố', 'Số nhà ở đường khác. Bỏ ra thì không còn tính vào số liệu, vẫn đưa lại được', 1],
+  ngoaiKP: ['Địa chỉ không thuộc khu phố', 'Ở đường khác hoặc trước ranh. Bỏ ra thì không còn tính vào số liệu, vẫn đưa lại được', 1],
+  trongKP: ['Thuộc khu phố nhưng đang để ngoài', 'Số nhà nằm trong ranh khu phố. Đưa lại thì được tính vào số liệu', 1],
   trungCC: ['Trùng số định danh', 'Hai dòng cùng một số: xóa dòng thừa hoặc sửa số sai', 1],
   saiCC: ['Số định danh không khớp', 'Số không đủ 12 chữ số, hoặc không khớp giới tính, năm sinh', 1],
   thieuCC: ['Chưa có số định danh', 'Bổ sung số định danh cá nhân', 0],
@@ -652,7 +660,7 @@ function kiemTra(S, ngay) {
   ngay = ngay || homNay();
   const cm = chiMuc(S), kq = {}; for (const k in LOI) kq[k] = [];
   const cc = new Map(), tn = new Map(), dsO = S.p.filter(p => p.tt === 'o'), bo = (o, k) => (o.bq || []).includes(k);
-  const vao = (k, id, gc) => kq[k].push({ id, gc: gc || '' }), ngoaiHo = new Set(S.h.filter(h => ngoaiKhuPho(h.dc, S.cd)).map(h => h.id));
+  const vao = (k, id, gc) => kq[k].push({ id, gc: gc || '' }), xep = new Map(S.h.map(h => [h.id, xepDiaBan(h.dc, S.cd)]));
   for (const p of dsO) {
     if (p.cc) { if (!cc.has(p.cc)) cc.set(p.cc, []); cc.get(p.cc).push(p); } else if (!bo(p, 'thieuCC')) vao('thieuCC', p.id);
     const k = khongDau(p.ten) + '|' + p.ns; if (p.ns) { if (!tn.has(k)) tn.set(k, []); tn.get(k).push(p); } else vao('thieuNS', p.id);
@@ -669,9 +677,10 @@ function kiemTra(S, ngay) {
     }
     if (p.tv?.den && p.tv.den < ngay) vao('tvHet', p.id, `hẹn về ${hienNgay(p.tv.den)}`);
     if (p.ns && tuoi(p.ns, ngay) > 100 && !bo(p, 'tuoiCao')) vao('tuoiCao', p.id, `${tuoi(p.ns, ngay)} tuổi`);
-    if (ngoaiHo.has(p.hoId) && !bo(p, 'ngoaiKP')) vao('ngoaiKP', p.id);
+    if (xep.get(p.hoId) === 'ngoai' && !bo(p, 'ngoaiKP')) vao('ngoaiKP', p.id);
     if (p.rs && !bo(p, 'raDiaChi')) vao('raDiaChi', p.id);
   }
+  for (const p of S.p) if (p.tt === 'ngoai' && xep.get(p.hoId) === 'trong' && !bo(p, 'trongKP') && !cc.has(p.cc) && !tn.has(khongDau(p.ten) + '|' + p.ns)) vao('trongKP', p.id, p.kpKhac); // người đã được tính ở dòng khác thì thôi
   for (const a of cc.values()) if (a.length > 1) for (const p of a) if (!bo(p, 'trungCC')) vao('trungCC', p.id, `cùng số với ${a.filter(x => x !== p).map(x => x.ten).join(', ')}`);
   for (const a of tn.values()) if (a.length > 1 && !(a.every(p => p.cc) && new Set(a.map(p => p.cc)).size === 1)) for (const p of a) if (!bo(p, 'trungTen')) vao('trungTen', p.id, `cùng tên, ngày sinh với người ở ${a.filter(x => x !== p).map(x => cm.h.get(x.hoId)?.dc || '?').join('; ')}`);
   for (const h of S.h) {
@@ -720,7 +729,7 @@ const BANG_MA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 function taoMa() { let s = ''; while (s.length < 20) for (const b of ngauNhien(32)) if (b < 248 && s.length < 20) s += BANG_MA[b % 31]; return s.match(/.{4}/g).join('-'); }
 const chuanMa = s => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 
-const NK = { khongDau, gon, docNgay, hienNgay, congNgay, congThang, cachNgay, homNay, duTuoi, tuoi, dichKy, kyCua, khoangKy, tenKy, phanLoaiNoiO, tachNha, ngoaiKhuPho, soSanhSo, soSanhNha,
+const NK = { khongDau, gon, docNgay, hienNgay, congNgay, congThang, cachNgay, homNay, duTuoi, tuoi, dichKy, kyCua, khoangKy, tenKy, phanLoaiNoiO, tachNha, xepDiaBan, duongKP, soSanhSo, soSanhNha,
   DIEN, PV, DAC, DIEM_TV, LOAI, LOI, CD_MAC_DINH, trangTrong, chiMuc, chuHo, tenChuHo, kyDaChot, kyMo, kyDinhChinh, ghi, sua, suaHo, lapBienDong, huyBienDong, demHoDoi, soNguoi,
   trangThaiCuoiKy, dem, baoCao, soLieuBieu, CONG_DON, TAY_DON, KE_THUA, giaTriTay, keThua, datTay, chuTheoKy, chotKy, moKy, TRANG, cotSo, cotChu, boMa, maHoa, docCongThuc,
   kiemTra, loiSoDinhDanh, gop, maMoi, b64, tuB64, qua, khoaTu, dongGoi, moGoi, taoKhoa, bocKhoa, moKhoa, taoMa, chuanMa, ngauNhien, VONG };

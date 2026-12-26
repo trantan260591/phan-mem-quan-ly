@@ -33,11 +33,19 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 ## Soát địa bàn
 
-- Phần mềm so tên đường trong địa chỉ với **Các đường thuộc khu phố** (sửa trong Cài đặt). Địa chỉ ở đường khác thì vào mục **Địa chỉ không thuộc khu phố** của 🧾 Dữ liệu cần kiểm tra; bấm một nút để bỏ cả nhóm, hoặc mở từng người.
-- Chỉ báo khi chắc: có số nhà, có tên đường, tên đường không phải gõ sai một, hai chữ. Đường Nguyễn Văn Lượng thì không báo vì giấy tờ cũ ghi lẫn với Thống Nhất. Địa chỉ đúng đường nhưng số nhà ngoài ranh thì phần mềm không biết, phải tự xem.
-- Muốn bỏ một hộ bất kỳ: mở hộ, bấm **🚫 Bỏ cả hộ ra khỏi khu phố**.
-- Người bị bỏ ra không tính vào số liệu, không thành biến động giảm. Xem lại ở mục **Ngoài khu phố**, đưa lại được.
-- Nhập từ file quản lý Excel thì dòng có địa chỉ ở đường khác tự vào nhóm Ngoài khu phố.
+- Ranh khu phố ghi ở ⚙️ Cài đặt, ô **Các đường thuộc khu phố**: tên từng đường, có thể kèm bên chẵn lẻ, số bắt đầu và số cũ bắt đầu. Ví dụ: `Quang Trung chẵn từ 386, Phan Văn Trị lẻ từ 1351 số cũ từ 1329, Thống Nhất`.
+- **Địa chỉ không thuộc khu phố**: người đang được tính mà nhà ở đường khác, hoặc số nhà ngay trước ranh. Trang chính hiện dòng đỏ, bấm vào là tới nút bỏ cả nhóm.
+- **Thuộc khu phố nhưng đang để ngoài**: người ở nhóm Ngoài khu phố mà số nhà nằm trong ranh, trừ người đã được tính ở dòng khác. Trang chính hiện dòng vàng, bấm vào là tới nút đưa lại cả nhóm; địa chỉ được ghi lại tên khu phố cho đúng.
+- Cả hai việc không thành biến động tăng, giảm, và hoàn tác được. Người đã tự tay bỏ ra thì không bị nhắc đưa lại.
+- Chỗ không chắc thì phần mềm không báo, phải tự xem: số cũ theo hẻm, số cũ trên Phan Văn Trị (số cũ nhỏ hơn số mới 24 ở đoạn này, nên 1329 đến 1350 có thể là số cũ của nhà trong ranh), đường Nguyễn Văn Lượng (giấy tờ cũ ghi lẫn với Thống Nhất), số nhà quá ranh ở đầu kia.
+- Muốn bỏ một hộ bất kỳ: mở hộ, bấm **🚫 Bỏ cả hộ ra khỏi khu phố**. Xem lại ở mục **Ngoài khu phố**, đưa lại được.
+- Nhập từ file quản lý Excel thì dòng có địa chỉ ngoài ranh tự vào nhóm Ngoài khu phố.
+
+## Nhận bản mới
+
+- Cài từ trang web thì phần mềm tự nhận bản mới khi có mạng. Đang mở sẵn mà có bản mới thì hiện lời nhắc **Mở bản mới**; bấm vào là tải lại, dữ liệu giữ nguyên, phải mở khóa lại.
+- Số bản xem ở ⚙️ Cài đặt, góc phải khối Địa bàn và báo cáo.
+- Mở bằng tệp tải về thì không tự cập nhật.
 
 ## Khóa phần mềm
 

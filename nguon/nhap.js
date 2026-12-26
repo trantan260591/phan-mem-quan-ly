@@ -38,7 +38,7 @@ function docFileQuanLy(tr, cd) {
   for (const h of trang('ko đủ đk HKTT').slice(1)) if (gon(h[1])) kq.push({ dien: 'CDK', tt: khongDau(h[14]) === 'da chuyen di' ? 'xoa' : 'o', ten: gon(h[1]), ns: docNgay(h[2]), gt: gioi(h[3]), cc: so(h[4]), cha: gon(h[5]), me: gon(h[6]), noTruoc: gon(h[7]), dc: gon(h[8]), tu: docNgay(h[9]), nha: gon(h[12]), sdt: sdt(h[13]), gc: 'Chưa đủ điều kiện đăng ký thường trú' });
   for (const h of trang('ko đủ đk tạm trú').slice(1)) if (gon(h[2])) kq.push({ dien: 'CDK', tt: khongDau(h[12]) === 'da chuyen di' ? 'xoa' : 'o', ten: gon(h[2]), ns: docNgay(h[3]), gt: gioi(h[4]), cc: so(h[5]), tu: docNgay(h[6]), dc: gon(h[7]), nha: gon(h[10]), sdt: sdt(h[11]) });
   for (const h of trang('Đã loại (không thuộc KP10)').slice(1)) if (gon(h[1])) kq.push({ dien: 'TT', tt: 'ngoai', ten: gon(h[1]), ns: docNgay(h[2]), gt: gioi(h[3]), cc: so(h[4]), chu: gon(h[5]), qh: gon(h[6]), so: so(h[7]), dc: gon(h[8]), ndk: docNgay(h[9]), noHT: tachNha(h[10]).khoa !== tachNha(h[8]).khoa ? gon(h[10]) : '', cha: gon(h[11]), me: gon(h[12]), gc: gon(h[16]), sdt: sdt(h[17]), kpKhac: 'Đã loại khỏi danh sách Khu phố 10' });
-  for (const r of kq) if (r.tt === 'o' && N.ngoaiKhuPho(r.dc, cd)) { r.tt = 'ngoai'; r.kpKhac = 'Không thuộc ' + cd.tenKP; }
+  for (const r of kq) if (r.tt === 'o' && N.xepDiaBan(r.dc, cd) === 'ngoai') { r.tt = 'ngoai'; r.kpKhac = 'Không thuộc ' + cd.tenKP; }
   return { dong: kq, lech };
 }
 

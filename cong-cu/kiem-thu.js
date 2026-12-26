@@ -88,11 +88,19 @@ function ngauNhienBD(S, ngay) {
     const x = B.docChu(dau + muc.replace('VÕ MINH TẠM\n2.', '\n2.').replace('0 5 6 0 9 2 0 0 0 1 1 1', '') + cot + cuoi); assert.equal(x.ng.ten, 'VÕ MINH TẠM'); assert.equal(x.ng.cc, '056092000111'); assert.ok(x.ngo.includes('ten') && x.ngo.includes('cc'));
     const t = dau + muc + cot + cuoi; assert.equal(B.tachTo(t + '\n' + t + '\n' + t).length, 3); assert.equal(B.tachTo(t).length, 1); assert.ok(B.dauTo(t)); assert.ok(!B.dauTo(cot + '1 LÊ THỊ GIẢ 05/06/1994 Nữ 056194000222 Vợ' + cuoi));
   });
+  await thu('soát địa bàn theo số nhà: trước ranh là ngoài, trong ranh mà để ngoài thì nhắc đưa lại', () => {
+    const cd = { ...N.CD_MAC_DINH, duongKP: 'Đường Bịa Một chẵn từ 700, Bịa Hai Dài lẻ từ số 900 số cũ từ 880, Bịa Ba Dài' }, x = d => N.xepDiaBan(d, cd);
+    for (const [d, v] of [['698 Bịa Một', 'ngoai'], ['700/3A Đường Bịa Một, kp 77', 'trong'], ['701 Bịa Một', ''], ['12/5 Bịa Một', ''], ['885/2 Bịa Hai Dài', ''], ['877 Bịa Hai Dài', 'ngoai'], ['901 Bịa Hai Dài', 'trong'], ['5 Bịa Ba Dài', ''], ['901 Bịa Bốn Năm Sáu', 'ngoai']]) assert.equal(x(d), v, d);
+    assert.equal(N.tachNha('701 Đường Bịa Một Khu Phô77').duong, 'Bịa Một'); assert.equal(N.tachNha('702 Bịa Một - KP77').duong, 'Bịa Một');
+    assert.equal(N.duongKP({ duongKP: 'Quang Trung, Phan Văn Trị, Thống Nhất' }), N.CD_MAC_DINH.duongKP); assert.equal(N.duongKP({}), N.CD_MAC_DINH.duongKP); assert.equal(N.duongKP({ duongKP: 'Bịa Một' }), 'Bịa Một');
+    const S = require('./du-lieu-bia.js')(4).bia(20), [a, b] = S.p.filter(p => p.tt === 'o' && p.cc && p.ns), h = S.h.find(q => q.id === a.hoId); S.cd.duongKP = cd.duongKP; h.dc = '700/3 Đường Bịa Một, kp 77'; a.tt = 'ngoai';
+    const k = () => N.kiemTra(S).trongKP.map(q => q.id); assert.deepEqual(k(), [a.id]); a.bq = ['trongKP']; assert.deepEqual(k(), []); a.bq = []; const cu = a.cc; a.cc = b.cc; assert.deepEqual(k(), [], 'đã được tính ở dòng khác'); a.cc = cu;
+  });
   await thu('soát địa bàn: chỉ báo địa chỉ chắc chắn ở đường khác, bỏ ra không thành biến động', () => {
-    const cd = { ...N.CD_MAC_DINH, duongKP: 'Đường Bịa Một, Bịa Hai Dài' }, ng = d => N.ngoaiKhuPho(d, cd);
+    const cd = { ...N.CD_MAC_DINH, duongKP: 'Đường Bịa Một, Bịa Hai Dài' }, ng = d => N.xepDiaBan(d, cd) === 'ngoai';
     for (const d of ['1/2 Đường Bịa Ba, Khu phố 10', '5A Hoàng Giả Lập', '12 Đường số 8']) assert.ok(ng(d), d);
     for (const d of ['1/2 Bịa Một', '3 ĐƯỜNG BỊA MỘT - KP19', '7 Bịa Hai Dai', '7 Bịa Hai Dàii', 'Đường Bịa Ba', 'Khu phố 10', '9, Khu phố 10', '999/9 Nguyễn Văn Lượng', '']) assert.ok(!ng(d), d);
-    assert.ok(!N.ngoaiKhuPho('1 Đường Bịa Ba', { ...cd, duongKP: '' }));
+    assert.equal(N.xepDiaBan('1 Đường Bịa Ba', { ...cd, duongKP: '' }), '');
     const S = require('./du-lieu-bia.js')(3).bia(30); S.cd.duongKP = 'Đường Bịa Một, Đường Bịa Hai, Đường Bịa Ba'; const k = N.kiemTra(S).ngoaiKP, can = S.p.filter(p => p.dien === 'CDK').map(p => p.id); assert.deepEqual(k.map(x => x.id).sort(), can.sort());
     const a = N.baoCao(S, '2026-12'), e = N.ghi(S, { loai: 'SUA', ngay: '2026-12-26', pSua: k.map(x => ({ id: x.id, dat: { tt: 'ngoai' } })) }), b = N.baoCao(S, '2026-12'); assert.equal(b.nay.nk.CDK, 0); assert.equal(b.nay.nk.TT, a.nay.nk.TT); assert.equal(b.bienDong.length, a.bienDong.length); assert.equal(N.kiemTra(S).ngoaiKP.length, 0);
     N.huyBienDong(S, e.id); assert.equal(N.baoCao(S, '2026-12').nay.nk.CDK, a.nay.nk.CDK); S.p.find(p => p.id === can[0]).bq = ['ngoaiKP']; assert.equal(N.kiemTra(S).ngoaiKP.length, can.length - 1);

@@ -9,7 +9,8 @@ const g1 = fs.readFileSync(goi || path.join(g, 'goi-ma-hoa.json'), 'utf8'); JSON
 /* Bộ đọc ảnh nhúng dạng nén, chỉ giải nén khi bấm quét. Giấy phép từng thư viện: nguon/thu-vien/GIAY-PHEP.md */
 const TV = { 'zxing-js': 'thu-vien/zxing-reader.js', zxing: 'thu-vien/zxing_reader.wasm', 'chu-js': 'thu-vien/tesseract-core-simd-lstm.js', core: 'thu-vien/tesseract-core-simd-lstm.wasm', vie: 'thu-vien/vie.traineddata.gz', 'may-js': 'quet-may.js', 'pdf-js': 'thu-vien/pdf.min.js', 'pdf-may': 'thu-vien/pdf.worker.min.js' };
 const tv = Object.entries(TV).map(([k, f]) => { const u = fs.readFileSync(path.join(g, f)); return `<script type="text/plain" id="tv-${k}">${(f.endsWith('.gz') ? u : zlib.gzipSync(u, { level: 9 })).toString('base64')}</script>`; }).join('\n') + `\n<script type="text/plain" id="giay-phep">${doc('thu-vien/GIAY-PHEP.md')}\n${doc('thu-vien/zxing-wasm-LICENSE.txt')}</script>`;
-const html = doc('khung.html').replace('/*KIEU*/', () => doc('kieu.css')).replace('/*GOI*/', () => g1).replace('/*MA*/', () => ma).replace('<!--THUVIEN-->', () => tv);
+const khung = doc('khung.html').replace('/*KIEU*/', () => doc('kieu.css')).replace('/*GOI*/', () => g1).replace('/*MA*/', () => ma).replace('<!--THUVIEN-->', () => tv);
+const b = crypto.createHash('sha256').update(khung).digest('hex').slice(0, 12), html = khung.replace('/*BAN*/', b); // số bản nằm cả trong trang và trong sw.js để biết khi nào có bản mới
 fs.writeFileSync(ra || path.join(r, 'index.html'), html);
-if (!ra) { const b = crypto.createHash('sha256').update(html).digest('hex').slice(0, 12), sw = path.join(r, 'sw.js'); fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/const BAN = '[^']*'/, `const BAN = '${b}'`)); console.log('Bản', b); }
+if (!ra) { const sw = path.join(r, 'sw.js'); fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/const BAN = '[^']*'/, `const BAN = '${b}'`)); console.log('Bản', b); }
 console.log(ra || 'index.html', Math.round(html.length / 1024) + ' KB');

@@ -23,11 +23,11 @@ const kyNay = () => N.kyCua(homNay(), S.cd.ngayChot);
 /* Kỳ nên mở khi vào mục Báo cáo: kỳ chưa chốt sớm nhất đã qua ngày cuối kỳ, nếu không thì kỳ đang chạy */
 function kyCanLam() { const c = N.kyDaChot(S), k = c ? N.dichKy(c, 1) : (S.goi?.ky || N.dichKy(kyNay(), -1)), nay = kyNay(); return k < nay ? k : nay; }
 
-function nhac(chu, nut, lam, loi) {
+function nhac(chu, nut, lam, loi, giu) {
   const d = document.createElement('div'), dau = loi ? '⚠️ ' : /^Đã /.test(chu) ? '✅ ' : ''; if (loi) d.className = 'loi-nhac';
   d.innerHTML = `<span>${dau}${h(chu)}</span>${nut ? `<button>${h(nut)}</button>` : ''}`;
   if (nut) d.querySelector('button').onclick = () => { d.remove(); lam(); };
-  $('#bao').replaceChildren(d); setTimeout(() => d.remove(), nut ? 9000 : loi ? 7000 : 3600);
+  $('#bao').replaceChildren(d); if (!giu) setTimeout(() => d.remove(), nut ? 9000 : loi ? 7000 : 3600);
 }
 const loi = e => { console.error(e); nhac(e.message || String(e), '', null, 1); };
 
@@ -117,11 +117,12 @@ function veThongKe() {
   const VG = ['VTX', 'VNX', 'VNT'], TM = ['TNT', 'TNX', 'TTX'], CK = ['CDK', 'KB'], kr = bc.khongRo.length;
   const ttH = ho('TT'), vH = cong(VG, ho), vN = cong(VG, c), tH = cong(TM, ho), tN = cong(TM, c), cH = cong(CK, ho), cN = cong(CK, c), nu = cong(['TT', ...TM, ...CK], k => c(k, '.nu')), t14 = cong(['TT', ...TM, ...CK], k => c(k, '.14'));
   const thucNu = nu - cong(VG, k => c(k, '.nu')), thuc14 = t14 - cong(VG, k => c(k, '.14')), k = KIEM(), het = k.hetHan.length;
-  const dt = S.p.filter(p => p.tt !== 'ngoai' && coDT(p)), dem = (tr, v) => dt.filter(p => (p.hs[tr] || '') === v).length, khac = ['ngoaiKP', 'trungCC', 'saiCC', 'trungTen', 'thieuNS', 'thieuGT', 'khongChu', 'nhieuChu', 'thieuNguon', 'lechPV', 'tvHet'].reduce((s, m) => s + k[m].length, 0);
+  const dt = S.p.filter(p => p.tt !== 'ngoai' && coDT(p)), dem = (tr, v) => dt.filter(p => (p.hs[tr] || '') === v).length, khac = ['ngoaiKP', 'trongKP', 'trungCC', 'saiCC', 'trungTen', 'thieuNS', 'thieuGT', 'khongChu', 'nhieuChu', 'thieuNguon', 'lechPV', 'tvHet'].reduce((s, m) => s + k[m].length, 0);
   const the = (ten, lon, phu, chu, lopCss, lonCss) => `<div class="stat-group ${lopCss || ''}"><div class="stat-ten">${ten}</div><div class="stat-lon ${lonCss || ''}">${lon}</div>${phu.map(d => `<div class="stat-phu">${d.filter(Boolean).map(([t, v, m, sau]) => `<span>${t}: <b class="${m || ''}">${so(v)}</b>${sau || ''}</span>`).join('')}</div>`).join('')}${chu ? `<div class="stat-chu">*${chu}</div>` : ''}</div>`;
   const hn = (a, b) => [a, '', ` hộ · <b>${so(b)}</b> người`];
   const o = (a, sl, t, mau, bat) => `<button class="stat ${mau}" data-a="${a}" ${bat ? `aria-pressed="${V.bat.has(bat)}"` : ''}><b>${sl}</b><span>${t}</span></button>`;
-  $('#thong-ke').innerHTML = the('✅ Thực tế đang cư trú tại địa phương', `${so(ttH - vH + tH + cH)} <i>hộ</i> · ${so(c('TT') - vN + tN + cN)} <i>người</i>`, [[['Thường trú', ...hn(ttH - vH, c('TT') - vN)], ['Tạm trú', ...hn(tH, tN)], cN && ['Chưa đủ ĐK', ...hn(cH, cN)], ['Nữ', thucNu], ['Từ đủ 14 tuổi', thuc14]]], `Đã trừ người, hộ thường trú đang ở nơi khác. Số này khớp với báo cáo tháng${het ? `, nên còn gồm ${so(het)} người tạm trú hết hạn chưa xóa` : ''}${kr ? `; chưa tính ${so(kr)} người tạm trú chưa rõ nơi thường trú` : ''}.`, 'stat-xanh')
+  $('#thong-ke').innerHTML = [['ngoaiKP', '🚫', `người có địa chỉ không thuộc ${S.cd.tenKP}`, 'bỏ ra'], ['trongKP', '↩️', `người thuộc ${S.cd.tenKP} nhưng đang để ngoài`, 'đưa lại']].map(([g, bh, t, v]) => k[g].length ? `<button class="bao-dau ${g}" data-a="nhomLoi" data-k="${g}"><span>${bh} <b>${so(k[g].length)} ${h(t)}</b><br>Bấm vào đây để xem và ${v}</span><span aria-hidden="true">›</span></button>` : '').join('')
+    + the('✅ Thực tế đang cư trú tại địa phương', `${so(ttH - vH + tH + cH)} <i>hộ</i> · ${so(c('TT') - vN + tN + cN)} <i>người</i>`, [[['Thường trú', ...hn(ttH - vH, c('TT') - vN)], ['Tạm trú', ...hn(tH, tN)], cN && ['Chưa đủ ĐK', ...hn(cH, cN)], ['Nữ', thucNu], ['Từ đủ 14 tuổi', thuc14]]], `Đã trừ người, hộ thường trú đang ở nơi khác. Số này khớp với báo cáo tháng${het ? `, nên còn gồm ${so(het)} người tạm trú hết hạn chưa xóa` : ''}${kr ? `; chưa tính ${so(kr)} người tạm trú chưa rõ nơi thường trú` : ''}.`, 'stat-xanh')
     + the('🏠 Tổng số hộ quản lý', so(ttH + tH + cH), [[['Thường trú', ttH], ['Tạm trú', tH], cH && ['Chưa đủ ĐK', cH]]], cH ? 'Hộ chưa đủ điều kiện gom theo địa chỉ nên là ước lượng' : '')
     + the('👥 Tổng số nhân khẩu', so(c('TT') + tN + kr + cN), [[['Thường trú', c('TT')], ['Tạm trú', tN + kr], cN && ['Chưa đủ ĐK', cN], ['Nữ', nu], ['Từ đủ 14 tuổi', t14]]], c('NN') ? `Chưa tính ${so(c('NN'))} người nước ngoài` : '')
     + the('🏘️ Riêng hộ tạm trú', `${so(tH)} <i>hộ</i>`, [[['Nhân khẩu', tN + kr], ['Nữ', cong(TM, k => c(k, '.nu'))], ['Từ đủ 14 tuổi', cong(TM, k => c(k, '.14'))], ['Đã hết hạn', het, 'do']]])
@@ -250,7 +251,7 @@ MAN.kt = () => {
   const k = KIEM(), g = V.nhomLoi;
   if (g) {
     const a = k[g] || [];
-    return `<button class="lk" data-a="nhomLoi" data-k="">‹ Tất cả mục kiểm tra</button><h2 style="margin:10px 0 2px">${LOI[g][0]}</h2><p class="mo nho">${LOI[g][1]}</p><div class="dem"><span><b class="so">${so(a.length)}</b> trường hợp</span><button class="nut gon" data-a="xuatLoi" data-k="${g}">📊 Xuất Excel</button></div>${g === 'ngoaiKP' && a.length ? `<button class="nut xoa" data-a="boRa" data-g="1" style="margin:0 0 10px">🚫 Bỏ cả ${so(a.length)} người ra khỏi ${h(S.cd.tenKP)}</button>` : ''}
+    return `<button class="lk" data-a="nhomLoi" data-k="">‹ Tất cả mục kiểm tra</button><h2 style="margin:10px 0 2px">${LOI[g][0]}</h2><p class="mo nho">${LOI[g][1]}</p><div class="dem"><span><b class="so">${so(a.length)}</b> trường hợp</span><button class="nut gon" data-a="xuatLoi" data-k="${g}">📊 Xuất Excel</button></div>${g === 'ngoaiKP' && a.length ? `<button class="nut xoa" data-a="boRa" data-g="1" style="margin:0 0 10px">🚫 Bỏ cả ${so(a.length)} người ra khỏi ${h(S.cd.tenKP)}</button>` : ''}${g === 'trongKP' && a.length ? `<button class="nut chinh" data-a="duaVao" data-g="1" style="margin:0 0 10px">↩️ Đưa cả ${so(a.length)} người vào ${h(S.cd.tenKP)}</button>` : ''}
     ${a.length ? `<div class="ds">${a.slice(0, V.sl).map(x => { if (x.ho) return dongHo(CM().h.get(x.ho)); const p = CM().p.get(x.id); return dongNg(p, `${dc(p)}${x.gc ? ' — ' + x.gc : ''}`); }).join('')}</div>${a.length > V.sl ? '<div class="trong"><button class="nut" data-a="themNua">Xem thêm</button></div>' : ''}` : trong('Không còn trường hợp nào.')}`;
   }
   const d = (m, t) => { const a = Object.keys(LOI).filter(x => LOI[x][2] === m && k[x].length); return a.length ? `<section class="khoi"><div class="t"><h2>${t}</h2></div><div class="viec">${a.map(x => `<button data-a="nhomLoi" data-k="${x}"><span><b>${LOI[x][0]}</b><br><span class="nho mo">${LOI[x][1]}</span></span><span class="sl ${m ? 'xau' : ''}">${so(k[x].length)}</span><span class="mo2">${bt('toi')}</span></button>`).join('')}</div></section>` : ''; };
@@ -270,8 +271,8 @@ MAN.sl = () => `<div class="hai-cot"><section class="khoi"><div class="n chong">
 sauVe.sl = async () => { const b = (await KHO.banTuDong()).reverse(), o = $('#ban'); if (o) o.innerHTML = b.length ? `<div class="viec">${b.map(k => `<button data-a="phucHoi" data-k="${k}"><span>Đầu ngày <b>${hienNgay(k.slice(4))}</b></span><span class="lk">Quay lại bản này</span><span></span></button>`).join('')}</div>` : '<div class="trong">Chưa có bản nào.</div>'; };
 
 /* ── Cài đặt ── */
-const CAI = [['tenKP', 'Tên khu phố'], ['soKP', 'Số của khu phố (để nhận ra trong địa chỉ)'], ['duongKP', 'Các đường thuộc khu phố, cách nhau bằng dấu phẩy'], ['phuong', 'Phường'], ['tinh', 'Tỉnh, thành phố'], ['canBo', 'Họ tên cán bộ lập biểu'], ['lanhDao', 'Họ tên lãnh đạo ký'], ['tenNgan', 'Tên ghi ở biểu CV777']];
-MAN.cd = () => { const c = { duongKP: N.CD_MAC_DINH.duongKP, ...S.cd }; return `<div class="hai-cot"><section class="khoi"><div class="t"><h2>Địa bàn và báo cáo</h2></div><form class="n luoi" data-f="cai" id="f-cai">${CAI.map(([k, t]) => `<label class="o ${['tinh', 'soKP', 'canBo', 'lanhDao'].includes(k) ? 'ca' : ''}"><span>${t}</span><input type="text" name="${k}" value="${h(c[k])}"></label>`).join('')}
+const CAI = [['tenKP', 'Tên khu phố'], ['soKP', 'Số của khu phố (để nhận ra trong địa chỉ)'], ['duongKP', 'Các đường thuộc khu phố, cách nhau bằng dấu phẩy. Có thể ghi thêm bên chẵn, lẻ và số bắt đầu'], ['phuong', 'Phường'], ['tinh', 'Tỉnh, thành phố'], ['canBo', 'Họ tên cán bộ lập biểu'], ['lanhDao', 'Họ tên lãnh đạo ký'], ['tenNgan', 'Tên ghi ở biểu CV777']];
+MAN.cd = () => { const c = { ...S.cd, duongKP: N.duongKP(S.cd) }; return `<div class="hai-cot"><section class="khoi"><div class="t"><h2>Địa bàn và báo cáo</h2><span class="mo nho">Bản ${BAN.slice(0, 6)}</span></div><form class="n luoi" data-f="cai" id="f-cai">${CAI.map(([k, t]) => `<label class="o ${['tinh', 'soKP', 'canBo', 'lanhDao'].includes(k) ? 'ca' : ''}"><span>${t}</span><input type="text" name="${k}" value="${h(c[k])}"></label>`).join('')}
   <label class="o"><span>Ngày chốt hằng tháng</span><input type="text" inputmode="numeric" name="ngayChot" value="${c.ngayChot}"></label><label class="o"><span>Nhắc trước hạn tạm trú (ngày)</span><input type="text" inputmode="numeric" name="nhacHan" value="${c.nhacHan}"></label>
   <label class="o ca"><span>Hộ không cư trú tại nơi thường trú</span><select name="cachHoVang"><option value="het" ${c.cachHoVang === 'het' ? 'selected' : ''}>Chỉ đếm hộ mà cả hộ đã đi</option><option value="tung" ${c.cachHoVang === 'tung' ? 'selected' : ''}>Đếm hộ có ít nhất một người đi (như file Excel cũ)</option></select></label>
   <label class="o ca"><span>Dòng chữ tên mẫu ở góc biểu CT12</span><textarea name="mauCT12">${h(c.mauCT12)}</textarea></label><label class="o ca"><span>Tự khóa sau số phút không dùng</span><input type="text" inputmode="numeric" name="khoaSau" value="${c.khoaSau}"></label></form></section>
@@ -302,7 +303,7 @@ function lopNguoi(d) {
   const tinh = p.tt === 'xoa' ? `Đã xóa: ${h(LOAI[p.lyDoXoa]?.ten || { TRUNG: 'dòng trùng', NHAM: 'ghi nhầm' }[p.lyDoXoa] || 'không rõ lý do')}${p.ngayXoa ? ', ' + hienNgay(p.ngayXoa) : ''}${p.noDen ? `, đến ${h(p.noDen)}` : ''}` : p.tt === 'ngoai' ? `Ngoài ${h(S.cd.tenKP)}` : p.vang ? `Đang ở nơi khác (${PV[p.vang].toLowerCase()})${p.vangTu ? ', từ ' + hienNgay(p.vangTu) : ''}` : p.tv ? `Tạm vắng từ ${hienNgay(p.tv.tu)}${p.tv.den ? ' đến ' + hienNgay(p.tv.den) : ''}${p.tv.noi ? ', ' + h(p.tv.noi) : ''}` : 'Đang ở đây';
   const xm = [...(p.xm || [])].sort((a, b) => (b.ngay || '').localeCompare(a.ngay || '')), nk = [...(hs.nhatKyTheoDoi || [])].sort((a, b) => (b.ngay || '').localeCompare(a.ngay || ''));
   return `${dauLop('👁️ Chi tiết nhân khẩu', `${nhanDien(p)}${coDT(p) ? ' • <span class="xau"><b>⚠️ Đối tượng chú ý</b></span>' : ''}`)}<div class="nd chong">
-  ${canh.map(([k, g]) => `<div class="bao ${LOI[k][2] ? 'x' : 'n'}"><b>${LOI[k][0]}</b>${g ? `<span>${h(g)}</span>` : ''}<span class="nut-hang">${k === 'trungCC' ? `<button class="lk" data-a="xoaTrung" data-id="${p.id}">Đây là dòng thừa, bỏ đi</button>` : ''}${k === 'ngoaiKP' || k === 'raDiaChi' ? `<button class="lk" data-a="boRa" data-id="${p.id}">Không thuộc ${h(S.cd.tenKP)}, bỏ ra</button>` : ''}${['ngoaiKP', 'saiCC', 'thieuCC', 'trungTen', 'trungCC', 'quaDai', 'tuoiCao', 'raDiaChi', 'lechPV'].includes(k) ? `<button class="lk" data-a="boQua" data-id="${p.id}" data-k="${k}">Đã kiểm tra, không nhắc nữa</button>` : ''}</span></div>`).join('')}
+  ${canh.map(([k, g]) => `<div class="bao ${LOI[k][2] ? 'x' : 'n'}"><b>${LOI[k][0]}</b>${g ? `<span>${h(g)}</span>` : ''}<span class="nut-hang">${k === 'trungCC' ? `<button class="lk" data-a="xoaTrung" data-id="${p.id}">Đây là dòng thừa, bỏ đi</button>` : ''}${k === 'trongKP' ? `<button class="lk" data-a="duaVao" data-id="${p.id}">Thuộc ${h(S.cd.tenKP)}, đưa lại</button>` : ''}${k === 'ngoaiKP' || k === 'raDiaChi' ? `<button class="lk" data-a="boRa" data-id="${p.id}">Không thuộc ${h(S.cd.tenKP)}, bỏ ra</button>` : ''}${['ngoaiKP', 'saiCC', 'thieuCC', 'trungTen', 'trungCC', 'quaDai', 'tuoiCao', 'raDiaChi', 'lechPV'].includes(k) ? `<button class="lk" data-a="boQua" data-id="${p.id}" data-k="${k}">Đã kiểm tra, không nhắc nữa</button>` : ''}</span></div>`).join('')}
   <div class="detail-list">${hang('Họ và tên', h(p.ten))}${hang('Ngày sinh', p.ns ? `${h(hienNgay(p.ns))} (${tuoi(p.ns)} tuổi)` : '')}${hang('Giới tính', h(p.gt))}${hang('Số CCCD/CMND', p.cc ? `${h(p.cc)}${l ? `<div class="nho xau">${h(l)}</div>` : ''}` : '')}${hang('📞 Số điện thoại', p.sdt ? `<a class="lk" href="tel:${h(p.sdt)}">${h(p.sdt)}</a>` : '')}${hang('Tình trạng', tinh, tinh !== 'Đang ở đây')}
   ${hang('Họ tên chủ hộ', x && h(N.tenChuHo(CM(), x)))}${hang('Mối quan hệ với chủ hộ', h(p.qh))}${p.dien === 'TT' ? hang('Số HSCT', h(x?.so)) : dong('Số HSCT', h(x?.so))}${hang(p.dien === 'TT' ? 'Nơi thường trú' : p.dien === 'TAM' ? 'Nơi tạm trú' : 'Nơi ở hiện nay', h(x?.dc))}
   ${p.dien === 'TT' ? hang('Ngày ĐKTT', hienNgay(p.ndk)) + hang('Nơi ở hiện tại', h(p.noHT || (p.vang ? 'Chưa rõ' : x?.dc))) : p.dien === 'TAM' ? hang('Tạm trú từ ngày', hienNgay(p.tu)) + hang('Thời hạn tạm trú', hienNgay(p.han), hetHan(p)) + hang('Nơi thường trú', p.noTT ? `${h(p.noTT)}<div class="nho mo">${PV[p.nguon] || '<span class="xau">chưa rõ phạm vi</span>'}</div>` : '') : hang('Thời gian cư trú từ', hienNgay(p.tu)) + hang('Nơi ở trước khi chuyển đến', h(p.noTruoc))}
@@ -527,8 +528,15 @@ const HD = {
   boRa: async e => {
     const { id, ho, g } = e.dataset, ids = g ? KIEM().ngoaiKP.map(x => x.id) : ho ? songHo(ho).map(p => p.id) : [id], a = ids.map(i => CM().p.get(i)), nha = [...new Set(a.map(dc))], KP = h(S.cd.tenKP);
     if (!a.length || !await hoi(`Bỏ ra khỏi ${KP}?`, `${a.length === 1 ? `<b>${h(a[0].ten)}</b>` : `<b>${so(a.length)} người</b>`} tại ${nha.length > 1 ? `${nha.length} địa chỉ: ` : ''}${nha.slice(0, 30).map(h).join('; ')}${nha.length > 30 ? '…' : ''}.<br>Những người này không còn tính vào số liệu. Xem lại ở mục Ngoài khu phố, bấm Đưa lại vào danh sách nếu bỏ nhầm.`, 'Bỏ ra', 1)) return;
-    const ev = N.ghi(S, { loai: 'SUA', ngay: homNay(), gc: `Không thuộc ${S.cd.tenKP}`, pSua: ids.map(i => ({ id: i, dat: { tt: 'ngoai', kpKhac: `Không thuộc ${S.cd.tenKP}` } })) }); if (!g) dongLop(); doi();
+    const ev = N.ghi(S, { loai: 'SUA', ngay: homNay(), gc: `Không thuộc ${S.cd.tenKP}`, pSua: ids.map(i => ({ id: i, dat: { tt: 'ngoai', kpKhac: `Không thuộc ${S.cd.tenKP}`, bq: [...new Set([...(CM().p.get(i).bq || []), 'trongKP'])] } })) }); if (!g) dongLop(); doi();
     nhac(`Đã bỏ ${so(a.length)} người ra khỏi ${S.cd.tenKP}`, 'Hoàn tác', () => { try { N.huyBienDong(S, ev.id); doi(); nhac('Đã hoàn tác'); } catch (x) { loi(x); } });
+  },
+  duaVao: async e => {
+    const { id, g } = e.dataset, a = (g ? KIEM().trongKP.map(x => x.id) : [id]).map(i => CM().p.get(i)), KP = S.cd.tenKP, nha = [...new Set(a.map(dc))];
+    if (!a.length || !await hoi(`Đưa vào ${h(KP)}?`, `${a.length === 1 ? `<b>${h(a[0].ten)}</b>` : `<b>${so(a.length)} người</b>`} tại ${nha.slice(0, 30).map(h).join('; ')}${nha.length > 30 ? '…' : ''}.<br>Những người này được tính vào số liệu, địa chỉ ghi lại là ${h(KP)}. Không tính là biến động tăng.`, 'Đưa lại')) return;
+    const ho = [...new Set(a.map(p => p.hoId))].filter(i => S.p.every(p => p.hoId !== i || p.tt !== 'o')); // hộ đang có người được tính thì địa chỉ đã đúng
+    const ev = N.ghi(S, { loai: 'SUA', ngay: homNay(), gc: `Thuộc ${KP}, đưa lại`, pSua: a.map(p => ({ id: p.id, dat: { tt: 'o', kpKhac: '' } })), hSua: ho.map(i => { const n = N.tachNha(CM().h.get(i).dc); return { id: i, dat: { dc: `${n.so} ${n.duong}, ${KP}` } }; }) }); if (!g) dongLop(); doi();
+    nhac(`Đã đưa ${so(a.length)} người vào ${KP}`, 'Hoàn tác', () => { try { N.huyBienDong(S, ev.id); doi(); nhac('Đã hoàn tác'); } catch (x) { loi(x); } });
   },
   huyBD: async e => { const id = e.dataset.id; if (!await hoi('Hủy biến động này?', 'Thông tin của những người liên quan trở về như trước khi ghi.', 'Hủy biến động', 1)) return; N.huyBienDong(S, id); dongLop(); doi(); nhac('Đã hủy biến động'); },
   boQua: e => { const p = CM().p.get(e.dataset.id); p.bq = [...(p.bq || []), e.dataset.k]; danhDau(p); doi(); },
@@ -848,12 +856,23 @@ addEventListener('beforeunload', e => { if (KHO.conCho()) { KHO.ghiNgay(); e.pre
 addEventListener('pointermove', () => { khoaLuc = Date.now(); }, { passive: true });
 setInterval(() => { if (S && Date.now() - khoaLuc > S.cd.khoaSau * 6e4) khoaMay(); }, 15000);
 
+/* Điện thoại hay giữ ứng dụng mở sẵn nhiều ngày: mỗi lần quay lại thì hỏi trang web có bản mới không, có thì mời mở lại. BAN do dong-goi.js điền */
+const BAN = '/*BAN*/';
+function canhBanMoi() {
+  const sw = navigator.serviceWorker, cu = sw.controller;
+  sw.register('sw.js').then(r => { const xem = () => { if (!document.hidden && navigator.onLine) r.update().catch(() => {}); }; document.addEventListener('visibilitychange', xem); setInterval(xem, 36e5); }).catch(() => {});
+  sw.addEventListener('controllerchange', async () => {
+    const w = sw.controller; if (w && w.state !== 'activated') await new Promise(k => w.addEventListener('statechange', k, { once: true })); // chờ bản mới dọn xong bản cũ rồi mới so
+    if (cu && !(await caches.keys()).includes('nhan-ho-khau-' + BAN)) nhac('Phần mềm có bản mới', 'Mở bản mới', async () => { await KHO.ghiNgay(); location.reload(); }, 0, 1);
+  });
+}
+
 /* Mở hai thẻ cùng lúc dễ ghi đè nhau nên chỉ cho một thẻ chạy */
 async function chay() {
   history.replaceState(null, '');
   if (navigator.locks) { let giu; const duoc = await new Promise(ok => navigator.locks.request('nhan-ho-khau', { ifAvailable: true }, k => { ok(!!k); return k ? new Promise(() => {}) : undefined; }).catch(() => ok(true))); if (!duoc) { app.innerHTML = bia('Đang mở ở thẻ khác', 'Phần mềm đang mở ở một thẻ khác. Hãy dùng thẻ đó, hoặc đóng nó rồi tải lại trang này.', '<button class="nut chinh" onclick="location.reload()">Tải lại</button>'); return; } }
   await manKhoa(); if (await KHO.coSH().catch(() => 0)) moMat(1);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') canhBanMoi();
 }
 chay().catch(e => { app.innerHTML = bia('Không mở được phần mềm', h(e.message), ''); });
 })();
