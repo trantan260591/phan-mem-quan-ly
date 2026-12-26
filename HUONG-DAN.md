@@ -22,9 +22,11 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 ## Quét giấy tờ
 
-- **Nhận**: mã QR trên căn cước (camera hoặc ảnh), ảnh chụp giấy tờ, PDF, Word `.docx`, `.txt`, chữ dán vào. Quét được nhiều thẻ một lần (cả hộ).
+- **Nhận**: mã QR trên căn cước (camera hoặc ảnh), ảnh chụp giấy tờ, PDF, Word `.docx`, `.txt`, chữ dán vào. Quét được nhiều thẻ một lần (cả hộ), nhiều tờ khai một lần (mỗi tờ một hộ).
 - **Có nút ở**: tấm Thêm mới, tấm chọn loại khi thêm người, từng người mới trong biểu mẫu biến động, màn hình ✏️ sửa, màn hình bổ sung người sót, mục xác minh.
 - **Kết quả luôn là bản nháp**: hiện màn hình soát, đối chiếu với người đã có (số định danh, CMND cũ, họ tên và ngày sinh), rồi điền vào biểu mẫu. Chỉ khi người dùng bấm Lưu ở biểu mẫu mới ghi. Giữ đúng nguyên tắc này khi sửa.
+- **Tờ khai cư trú CT01**: lấy người đứng khai và mọi người trong bảng "Những thành viên trong hộ gia đình cùng thay đổi" (họ tên, ngày sinh, giới tính, số định danh, quan hệ). Bảng còn dòng đọc không ra thì báo số dòng thiếu.
+- **Nhiều tờ một lần**: chia tờ theo quốc hiệu, tên loại giấy, đầu mỗi file PDF, Word; trang không có các dấu hiệu đó là trang tiếp của tờ trước. Tờ nào đọc không ra vẫn hiện là "chưa đọc được", không bỏ im lặng. Lưu xong một tờ thì đánh dấu ✅ và chuyển sang tờ kế tiếp; đóng giữa chừng thì nhắc còn mấy tờ, bấm Mở lại để làm tiếp. Các tờ của cùng một hộ thì bấm 🔗 gộp lại. File PDF đọc tối đa 20 trang, dài hơn thì báo.
 - **Độ tin cậy**: mã QR đúng từng chữ. Đọc chữ từ ảnh có thể sai dấu, sai số; ô nghi sai có ⚠️. Số định danh được đối chiếu với năm sinh, giới tính. Chữ viết tay, ảnh nhòe đọc kém.
 - **Riêng tư**: mọi thứ chạy trên máy, không gửi ảnh đi đâu. Ảnh căn cước không được lưu. Ảnh văn bản xác minh chỉ lưu khi để dấu tích đính kèm.
 - **Máy cũ**: đọc chữ cần Chrome từ bản 91, Safari từ 16.4. Camera quét QR cần mở phần mềm từ trang web (https); mở từ tệp đã tải về trên điện thoại thì dùng nút chụp ảnh.

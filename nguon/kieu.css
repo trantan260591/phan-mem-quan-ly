@@ -257,6 +257,7 @@ table.sl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .q-trang .btn-sm{width:auto;padding:4px 10px;white-space:nowrap;font-size:.74rem}
 .q-trang img{width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--vien);display:block}
 .q-them{width:96px;height:72px;border:1.5px dashed var(--navy);border-radius:8px;display:grid;place-items:center;font-size:.76rem;font-weight:600;color:var(--navy);cursor:pointer;text-align:center}
+.q-to{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--vien);border-radius:12px;background:#f7f9fc}
 .q-ng{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .q-ng>[role=tab]{padding:7px 12px;border:1px solid var(--vien);border-radius:20px;background:#fff;font-size:.78rem;min-height:36px}
 .q-ng>[aria-selected=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}

@@ -39,17 +39,17 @@ async function moOCR(tv) {
   api.SetVariable('user_defined_dpi', '300'); api.SetVariable('debug_file', '/dev/null');
 }
 /* Đọc một ảnh đã thẳng: trả về các dòng chữ và độ chắc chắn của từng từ */
-function doc(a) {
-  M.FS.writeFile('/input', pgm(a)); api.SetPageSegMode(3); api.SetImageFile(1, 0); api.Recognize(null); const t = api.GetTSVText(0) || '', dong = []; let khoa = '';
+function doc(a, kieu) { // kiểu 3: tự chia cột; kiểu 6: coi cả trang là một khối, giữ nguyên từng hàng của bảng
+  M.FS.writeFile('/input', pgm(a)); api.SetPageSegMode(kieu); api.SetImageFile(1, 0); api.Recognize(null); const t = api.GetTSVText(0) || '', dong = []; let khoa = '';
   for (const l of t.split('\n')) { const c = l.split('\t'); if (c[0] !== '5' || !c[11]?.trim()) continue; const k = c.slice(1, 5).join('.'); if (k !== khoa) { dong.push({ x: +c[6], y: +c[7], d: +c[7] + +c[9], tu: [] }); khoa = k; } dong[dong.length - 1].tu.push([c[11].trim(), Math.round(+c[10])]); }
   let s = 0, n = 0; for (const d of dong) for (const [u, v] of d.tu) if (/[\p{L}\p{N}]{2}/u.test(u)) { s += v; n++; }
   return { dong, tin: n ? s / n : 0, n };
 }
-function docChu(anh) {
+function docChu(anh, kieu = 3) {
   let g = xam(anh.data, anh.width, anh.height), w = anh.width, h = anh.height; const cac = timGoc(g, w, h); g = canSang(g, w, h, Math.round(Math.max(w, h) / 60));
   const diem = k => k.n * Math.max(0, k.tin - 35) * Math.sqrt(k.n / (k.dong.length || 1)); let kq = null; // dòng bị cắt vụn là dấu hiệu sai hướng
-  for (const t of cac) { const a = xoay(g, w, h, t); let k = doc(a); // ảnh lộn ngược thì đọc ra toàn chữ rác: thử lật lại
-    if (k.n < 6 || k.tin < 66 || Math.abs(t) > 45) { const b = doc({ g: Uint8ClampedArray.from(a.g).reverse(), w: a.w, h: a.h }); if (diem(b) > diem(k)) { k = b; k.lat = 1; } } k.goc = t; if (!kq || diem(k) > diem(kq)) kq = k; }
+  for (const t of cac) { const a = xoay(g, w, h, t); let k = doc(a, kieu); // ảnh lộn ngược thì đọc ra toàn chữ rác: thử lật lại
+    if (k.n < 6 || k.tin < 66 || Math.abs(t) > 45) { const b = doc({ g: Uint8ClampedArray.from(a.g).reverse(), w: a.w, h: a.h }, kieu); if (diem(b) > diem(k)) { k = b; k.lat = 1; } } k.goc = t; if (!kq || diem(k) > diem(kq)) kq = k; }
   return kq;
 }
 let zx = false;
@@ -61,8 +61,8 @@ async function docQR(anh, tv) {
 if (typeof module !== 'undefined' && module.exports) { module.exports = { xam, canSang, timGoc, xoay }; return; }
 let tv = null, hang = Promise.resolve();
 goc.onmessage = e => { hang = hang.then(async () => {
-  const { id, viec, anh, thuVien } = e.data; tienDo = p => goc.postMessage({ id, tien: p });
-  try { let kq; if (thuVien) tv = { ...tv, ...thuVien }; if (viec === 'qr') kq = await docQR(anh, tv); else if (viec === 'chu') { await moOCR(tv); kq = docChu(anh); } goc.postMessage({ id, kq }); }
+  const { id, viec, anh, thuVien, kieu } = e.data; tienDo = p => goc.postMessage({ id, tien: p });
+  try { let kq; if (thuVien) tv = { ...tv, ...thuVien }; if (viec === 'qr') kq = await docQR(anh, tv); else if (viec === 'chu') { await moOCR(tv); kq = docChu(anh, kieu); } goc.postMessage({ id, kq }); }
   catch (x) { goc.postMessage({ id, loi: x.message || String(x) }); }
 }); };
 })(typeof self !== 'undefined' ? self : globalThis);

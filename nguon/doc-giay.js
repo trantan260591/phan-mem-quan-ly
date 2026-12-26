@@ -15,9 +15,9 @@ async function moMay() {
     w.onerror = () => { const l = new Error('Bộ đọc ảnh bị dừng giữa chừng, bạn thử lại'); for (const c of cho.values()) c.hong(l); cho.clear(); may = null; daGui = {}; }; setTimeout(() => URL.revokeObjectURL(u), 20000); }
   return may.w;
 }
-async function goi(viec, anh, tien) {
+async function goi(viec, anh, tien, kieu) {
   clearTimeout(hen); const thuVien = {}, can = viec === 'qr' ? ['zxing'] : ['core', 'vie']; const w = await moMay(); for (const k of can) if (!daGui[k]) thuVien[k] = await tho(k); if (may?.w !== w) throw new Error('Đã dừng đọc');
-  const id = ++dem; for (const k in thuVien) daGui[k] = 1; const p = new Promise((ok, hong) => cho.set(id, { ok, hong, tien })); w.postMessage({ id, viec, anh: { data: anh.data, width: anh.width, height: anh.height }, thuVien: Object.keys(thuVien).length ? thuVien : null }, [anh.data.buffer, ...Object.values(thuVien).map(x => x.buffer)]);
+  const id = ++dem; for (const k in thuVien) daGui[k] = 1; const p = new Promise((ok, hong) => cho.set(id, { ok, hong, tien })); w.postMessage({ id, viec, kieu, anh: { data: anh.data, width: anh.width, height: anh.height }, thuVien: Object.keys(thuVien).length ? thuVien : null }, [anh.data.buffer, ...Object.values(thuVien).map(x => x.buffer)]);
   try { return await p; } finally { clearTimeout(hen); hen = setTimeout(() => { if (!cho.size) dong(); }, 120000); } // không dùng 2 phút thì trả lại bộ nhớ
 }
 
@@ -31,15 +31,21 @@ async function docMa(c) { // thử vài cỡ: mã nhỏ cần ảnh to, mã mờ
 const ghep = dong => dong.map(d => d.tu.map(t => t[0]).join(' ')).join('\n');
 async function docChuAnh(c, tien) {
   if (!coSIMD()) throw new Error('Máy này đời cũ, chưa đọc được chữ trong ảnh. Bạn vẫn quét được mã QR và dán được chữ');
-  const k = await goi('chu', diem(ve(c, 2400, 0)), tien), yeu = new Set(); for (const d of k.dong) for (const [t, v] of d.tu) if (v < 78) for (const x of t.split(/[\s,.;:/-]+/)) if (/[\p{L}\p{N}]{2}/u.test(x)) yeu.add(N.khongDau(x));
+  let k = await goi('chu', diem(ve(c, 2400, 0)), tien); const cham = B.chamTo(ghep(k.dong)); // tờ khai đọc còn thiếu (bảng bị lộn cột) thì đọc lại theo từng hàng, lấy bản đủ hơn
+  if (cham.lai) { const k2 = await goi('chu', diem(ve(c, 2400, 0)), tien, 6); if (B.chamTo(ghep(k2.dong)).diem > cham.diem) k = k2; }
+  const yeu = new Set(); for (const d of k.dong) for (const [t, v] of d.tu) if (v < 78) for (const x of t.split(/[\s,.;:/-]+/)) if (/[\p{L}\p{N}]{2}/u.test(x)) yeu.add(N.khongDau(x));
   return { chu: ghep(k.dong), yeu, tin: k.tin, n: k.n, quay: (-Math.round(k.goc / 90) * 90 + (k.lat ? 180 : 0) + 720) % 360 };
 }
 const anhLuu = c => { const d = ve(c, 1300, 0), x = d.getContext('2d'), a = x.getImageData(0, 0, d.width, d.height), p = a.data; for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = .3 * p[i] + .59 * p[i + 1] + .11 * p[i + 2]; x.putImageData(a, 0, 0); return d.toDataURL('image/jpeg', .55); }; // ảnh đính kèm: đen trắng, gọn
 
-/* Một trang: {anh: canvas gốc, xem: ảnh nhỏ, qr:[], chu, yeu, tin} */
+/* Ảnh gốc cất ở dạng nén: chụp chục tờ một lần thì điện thoại vẫn đủ bộ nhớ. Cần dùng thì mở lại bằng moAnh */
+const catAnh = async c => { if (c instanceof Blob) return c; const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); if (!b) return c; c.width = c.height = 0; return b; };
+const moAnh = t => t.anh instanceof Blob ? nap(t.anh) : t.anh;
+
+/* Một trang: {anh: ảnh gốc đã nén, xem: ảnh nhỏ, qr:[], chu, yeu, tin} */
 async function docTrang(c, tien, boQR) {
-  const t = { anh: c, xem: ve(c, 420, 0).toDataURL('image/jpeg', .6), qr: [], chu: '', yeu: new Set() }; if (!boQR) { t.qr = await docMa(c); if (t.qr.some(B.docQR)) return t; } // có mã căn cước thì không cần đọc chữ
-  return docThem(t, tien);
+  const t = { anh: c, xem: ve(c, 420, 0).toDataURL('image/jpeg', .6), qr: [], chu: '', yeu: new Set() }; if (!boQR) t.qr = await docMa(c); if (!t.qr.some(B.docQR)) await docThem(t, tien); // có mã căn cước thì không cần đọc chữ
+  t.anh = await catAnh(t.anh); return t;
 }
 
 /* ── PDF: bản gõ máy thì lấy thẳng chữ, bản chụp thì vẽ ra ảnh rồi đọc ── */
@@ -50,12 +56,12 @@ async function moPDF() {
 const chuViet = t => { const a = (t.match(/\p{L}/gu) || []).length; return a > 60 && /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(t) && !/[\ue000-\uf8ff]/.test(t); };
 async function docPDF(u, tien) {
   const L = await moPDF(), v = L.getDocument({ data: u, isEvalSupported: false, useSystemFonts: true, disableFontFace: false }); let d; try { d = await v.promise; } catch (e) { throw new Error(e?.name === 'PasswordException' ? 'File PDF này có mật khẩu, hãy mở bằng phần mềm khác rồi chụp màn hình' : 'Không mở được file PDF này'); }
-  const ra = [], n = Math.min(d.numPages, 8); for (let i = 1; i <= n; i++) {
+  const ra = [], n = Math.min(d.numPages, 20); for (let i = 1; i <= n; i++) {
     const p = await d.getPage(i), k = p.getViewport({ scale: 1 }), v2 = p.getViewport({ scale: Math.min(4, 2300 / Math.max(k.width, k.height)) }), c = document.createElement('canvas'); c.width = v2.width; c.height = v2.height; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext: x, viewport: v2 }).promise;
     let t = '', y = null; for (const m of (await p.getTextContent()).items) { if (m.str === undefined) continue; const h = m.transform[5]; if (y !== null && Math.abs(h - y) > 3 && !t.endsWith('\n')) t += '\n'; t += m.str + (m.hasEOL ? '\n' : ''); if (m.str.trim()) y = h; }
-    ra.push(chuViet(t.normalize('NFC')) ? { anh: c, xem: ve(c, 420, 0).toDataURL('image/jpeg', .6), qr: await docMa(c), chu: t.normalize('NFC'), yeu: new Set(), go: 1 } : await docTrang(c, q => tien?.(q, i, n))); tien?.(100, i, n);
+    ra.push(chuViet(t.normalize('NFC')) ? { xem: ve(c, 420, 0).toDataURL('image/jpeg', .6), qr: await docMa(c), chu: t.normalize('NFC'), yeu: new Set(), go: 1, anh: await catAnh(c) } : await docTrang(c, q => tien?.(q, i, n))); tien?.(100, i, n);
   }
-  const con = d.numPages - n; v.destroy(); return { trang: ra, con };
+  const con = d.numPages - n; v.destroy(); ra[0].dau = 1; ra.con = con; return ra;
 }
 
 /* ── Word .docx: lấy chữ trong document.xml ── */
@@ -67,27 +73,46 @@ async function docWord(u) {
 /* Nhận một tệp bất kỳ, trả về danh sách trang */
 async function docTep(f, tien) {
   const ten = (f.name || '').toLowerCase(); if (f.size > 40e6) throw new Error('File quá lớn (trên 40 MB)');
-  if (/\.pdf$/.test(ten) || f.type === 'application/pdf') { const r = await docPDF(new Uint8Array(await f.arrayBuffer()), tien); return r.trang; }
+  if (/\.pdf$/.test(ten) || f.type === 'application/pdf') return docPDF(new Uint8Array(await f.arrayBuffer()), tien);
   if (/\.docx$/.test(ten)) return [docDan(await docWord(new Uint8Array(await f.arrayBuffer())))]; if (/\.doc$/.test(ten)) throw new Error('File .doc đời cũ: mở bằng Word rồi lưu lại thành .docx hoặc PDF');
   if (/\.txt$/.test(ten) || f.type === 'text/plain') return [docDan((await f.text()).normalize('NFC'))];
   if (f.type && !f.type.startsWith('image/')) throw new Error('Chỉ đọc được ảnh, PDF, Word .docx và file chữ .txt'); return [await docTrang(ve(await nap(f), 3200, 0), tien)];
 }
-const xoayTrang = (t, tien) => docTrang(ve(t.anh, 3200, 90), tien);
+const xoayTrang = async (t, tien) => docTrang(ve(await moAnh(t), 3200, 90), tien);
 /* Đọc xong thì biết ảnh nằm ngang hay ngược, xoay luôn cho đứng để xem và đính kèm */
-async function docThem(t, tien) { Object.assign(t, await docChuAnh(t.anh, tien)); if (t.quay && t.n > 5) { t.anh = ve(t.anh, 3200, t.quay); t.xem = ve(t.anh, 420, 0).toDataURL('image/jpeg', .6); } return t; }
+async function docThem(t, tien) { const c = await moAnh(t); Object.assign(t, await docChuAnh(c, tien)); if (t.quay && t.n > 5) { const x = ve(c, 3200, t.quay); t.xem = ve(x, 420, 0).toDataURL('image/jpeg', .6); t.anh = await catAnh(x); } return t; }
 
-/* ── Gom các trang thành từng người. Mặt sau thẻ gộp vào mặt trước, nhiều thẻ thì ra nhiều người ── */
-function gom(trang, dan) {
-  const ng = []; let xm = null, giay = []; const cung = (a, b) => (a.cc && b.cc ? a.cc === b.cc : a.ten && b.ten ? N.khongDau(a.ten) === N.khongDau(b.ten) && (!a.ns || !b.ns || a.ns === b.ns) : false);
-  const them = (o, q) => { const c = ng.find(x => cung(x.ng, o.ng)) || (!o.ng.ten && !o.ng.cc && ng[ng.length - 1]); if (!c) { ng.push(o); return o; } const [m, y] = q && !c.qr ? [o, c] : [c, o]; const r = { ...y.ng }; for (const k in m.ng) if (m.ng[k]) r[k] = m.ng[k]; c.ngo = [...new Set([...m.ngo, ...y.ngo.filter(k => !m.ng[k])])]; c.ng = r; c.qr = c.qr || q; c.loi = m.loi || ''; return c; };
-  for (const t of trang) for (const s of t.qr) { const r = B.docQR(s); if (r) them({ ng: r, ngo: r.cha ? ['cha', 'me'] : [], qr: 1, loai: 'cancuoc', loi: '' }, 1); }
-  for (const t of trang) { if (!t.chu) continue; const loai = B.loaiGiay(t.chu); if (loai === 'cancuoc') { const r = B.docChu(t.chu, t.yeu); if (Object.keys(r.ng).length) them({ ng: r.ng, ngo: r.ngo, loai, loi: r.loi }); } else giay.push(t); }
-  if (giay.length) { // các trang giấy tờ, công văn: đọc nối nhau như một văn bản
-    const r = B.docChu(giay.map(t => t.chu).join('\n'), new Set(giay.flatMap(t => [...t.yeu]))); xm = r.xm; if (r.ng.ten || r.ng.cc) { const o = them({ ng: r.ng, ngo: r.ngo, loai: r.loai, loi: r.loi }); if (!ng.some(x => x.qr)) o.loai = r.loai; } return { ng, xm, loai: r.loai, go: giay.every(t => t.go) };
-  }
-  return { ng, xm, loai: ng.length ? 'cancuoc' : '', go: false };
+/* ── Gom các trang thành từng tờ, mỗi tờ gồm nhiều người ──
+   Tờ mới bắt đầu ở trang có quốc hiệu hoặc tên loại giấy, ở đầu file PDF, Word, và ở trang gần như không có chữ (để người dùng thấy mà chụp lại).
+   Trang khác là trang tiếp theo của tờ trước. Các tờ có chung một người thì nhập lại. Thẻ căn cước vào tờ có người đó, không thì đứng riêng.
+   `mot`: 'nguoi' hoặc 'xm' thì trả về một tờ duy nhất */
+const cungNguoi = (a, b) => a.cc && b.cc ? a.cc === b.cc : a.ten && b.ten ? N.khongDau(a.ten) === N.khongDau(b.ten) && (!a.ns || !b.ns || a.ns === b.ns) : false;
+const chacCung = (a, b) => (a.cc && a.cc === b.cc) || (!!a.ten && !!a.ns && a.ns === b.ns && N.khongDau(a.ten) === N.khongDau(b.ten));
+/* Thêm một người vào danh sách; đã có thì bù mục còn thiếu, mã QR được tin hơn chữ đọc từ ảnh */
+function themNguoi(ng, o) {
+  const c = ng.find(x => cungNguoi(x.ng, o.ng)) || (o.loai === 'cancuoc' && !o.ng.ten && !o.ng.cc && ng[ng.length - 1]); if (!c) { ng.push(o); return o; } const [m, y] = o.qr && !c.qr ? [o, c] : [c, o], r = { ...y.ng }; for (const k in m.ng) if (m.ng[k]) r[k] = m.ng[k];
+  c.ngo = [...new Set([...m.ngo, ...y.ngo.filter(k => !m.ng[k])])]; c.ng = r; c.qr = c.qr || o.qr; c.loi = m.loi || ''; return c;
 }
-function docDan(chu) { const qr = []; const con = chu.split('\n').filter(d => !B.docQR(d.trim()) || !qr.push(d.trim())).join('\n'); return { chu: con.trim(), qr, yeu: new Set(), go: 1 }; }
+function gom(trang, mot) {
+  const the = { ng: [], xm: null, loai: 'cancuoc', trang: [], sot: 0, go: false }; let to = []; const them = (t, x) => { if (!t.trang.includes(x)) t.trang.push(x); };
+  for (const t of trang) {
+    for (const s of t.qr) { const r = B.docQR(s); if (r) { const o = themNguoi(the.ng, { ng: r, ngo: r.cha ? ['cha', 'me'] : [], qr: 1, loai: 'cancuoc', loi: '' }); (o.tu ||= []).push(t); them(the, t); } }
+    const chu = t.chu || ''; if (!chu) { if (!the.trang.includes(t)) to.push({ trang: [t], phan: [t], mo: 1 }); continue; }
+    if (B.laThe(chu)) { const r = B.docChu(chu, t.yeu); if (Object.keys(r.ng).length) { const o = themNguoi(the.ng, { ng: r.ng, ngo: r.ngo, loai: 'cancuoc', loi: r.loi }); (o.tu ||= []).push(t); } them(the, t); continue; }
+    (t.go ? B.tachTo(chu) : [chu]).forEach((c, i) => { const p = { ...t, chu: c }, cuoi = to[to.length - 1], mo = (c.match(/\p{L}/gu) || []).length < 60 && !t.go; if (!cuoi || i || t.dau || mo || B.dauTo(c)) to.push({ trang: [t], phan: [p], mo }); else { them(cuoi, t); cuoi.phan.push(p); } });
+  }
+  to = to.map(o => { // các trang của một tờ đọc nối nhau như một văn bản
+    const r = B.docChu(o.phan.map(p => p.chu).join('\n'), new Set(o.phan.flatMap(p => [...p.yeu]))), ng = []; if (r.ng.ten || r.ng.cc) themNguoi(ng, { ng: r.ng, ngo: r.ngo, loai: r.loai, loi: r.loi }); for (const x of r.tv) themNguoi(ng, { ...x, loai: r.loai });
+    return { ng, xm: r.xm, loai: r.loai, trang: o.trang, sot: r.sot, go: o.phan.every(p => p.go), chu: o.phan.map(p => p.chu).join('\n') };
+  });
+  const nhap = (a, b) => { for (const x of b.ng) themNguoi(a.ng, x); for (const t of b.trang) them(a, t); a.xm = a.xm || b.xm; a.sot += b.sot; a.go = a.go && b.go; a.chu = [a.chu, b.chu].filter(Boolean).join('\n'); };
+  for (let i = 0; i < to.length; i++) for (let j = to.length - 1; j > i; j--) if (to[i].ng.some(a => to[j].ng.some(b => chacCung(a.ng, b.ng)))) { nhap(to[i], to[j]); to.splice(j, 1); }
+  if (the.ng.length || the.trang.length) { const rieng = to.length ? the.ng.filter(x => { const o = to.find(o => o.ng.some(y => chacCung(y.ng, x.ng))) || (to.length === 1 && to[0].ng.length ? to[0] : null); if (!o) return true; themNguoi(o.ng, x); for (const t of x.tu || []) them(o, t); }) : the.ng; if (rieng.length || !the.ng.length) to.push({ ...the, ng: rieng, trang: to.length && rieng.length ? [...new Set(rieng.flatMap(x => x.tu || []))] : the.trang }); }
+  for (let i = 0; i < to.length; i++) for (let j = to.length - 1; j > i; j--) if (to[i].trang.some(t => t.nhom && to[j].trang.some(u => u.nhom === t.nhom))) { nhap(to[i], to[j]); to.splice(j, 1); } // người dùng đã bấm gộp
+  if (mot && to.length > 1) { const xm = to.map(o => o.xm).filter(Boolean), a = to[0]; for (const b of to.slice(1)) nhap(a, b); if (xm.length > 1) a.xm = { ...xm[0], noiDung: xm.map((x, i) => (i ? `${[x.donVi, x.so].filter(Boolean).join(', số ')}: ` : '') + x.noiDung).join('\n') }; to = [a]; }
+  for (const o of to) for (const x of o.ng) delete x.tu; return to;
+}
+function docDan(chu) { const qr = []; const con = chu.split('\n').filter(d => !B.docQR(d.trim()) || !qr.push(d.trim())).join('\n'); return { chu: con.trim(), qr, yeu: new Set(), go: 1, dau: 1 }; }
 
-goc.QUET = { docTep, docTrang, docMa, docKhung: c => goi('qr', diem(c)), docThem, xoayTrang, gom, docDan, anhLuu, ve, dong, coSIMD };
+goc.QUET = { docTep, docTrang, docMa, docKhung: c => goi('qr', diem(c)), docThem, xoayTrang, gom, docDan, anhLuu, ve, moAnh, dong, coSIMD };
 })(globalThis);

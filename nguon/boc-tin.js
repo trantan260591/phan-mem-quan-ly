@@ -18,14 +18,16 @@ function suaTen(s) {
 const LA = /^(ngh?|[ckgpt]h|nh|tr|qu|gi|[bcdghklmnprstvx])?[aeiouy]{1,3}(ch|nh|ng|[cmnpt])?$/; // khung một tiếng Việt đã bỏ dấu
 const tiengLa = s => s.split(/[\s-]+/).some(t => t && (!LA.test(phang(t)) || (t.normalize('NFD').match(/[\u0300\u0301\u0303\u0309\u0323]/g) || []).length > 1));
 const suaTinh = s => { const m = phang(s).match(/(?:^|[,\s])([a-z]+(?: -)?(?: [a-z]+){1,3})$/); if (!m) return s; for (let c = m[1]; c; c = c.replace(/^\S+\s*/, '')) { const x = TINH.find(t => phang(t) === c); if (x) return s.slice(0, s.length - c.length) + x; } return s; };
-const suaDC = s => suaTinh( gon(s.replace(/\s*\n\s*/g, ' ')).replace(/^[\s:.,;-]+|[\s:;.,-]+$/g, '').replace(/(^|[\s,])t[íiịì]nh(?=\s+\p{Lu})/gu, '$1tỉnh').replace(/(^|[\s,])T[íiịì]nh(?=\s+\p{Lu})/gu, '$1Tỉnh').replace(/(^|[\s,])T[ốôo](?=\s+\d)/g, '$1Tổ').replace(/H[ồỗốôo] Ch[íỉịi] M[iìíị]nh/gi, 'Hồ Chí Minh').replace(/Th[àáa]nh ph[ốôồo](?=\s)/g, 'Thành phố').replace(/Ph[ưu][ờởớợơ]ng(?=\s)/g, 'Phường'));
+const suaDC = s => suaTinh( gon(s.replace(/[¡|[\]_~]+/g, ' ').replace(/\s*\n\s*/g, ' ').replace(/,\s*,/g, ',')).replace(/^[\s:.,;-]+|[\s:;.,-]+$/g, '').replace(/(^|[\s,])t[íiịì]nh(?=\s+\p{Lu})/gu, '$1tỉnh').replace(/(^|[\s,])T[íiịì]nh(?=\s+\p{Lu})/gu, '$1Tỉnh').replace(/(^|[\s,])T[ốôo](?=\s+\d)/g, '$1Tổ').replace(/H[ồỗốôo] Ch[íỉịi] M[iìíị]nh/gi, 'Hồ Chí Minh').replace(/Th[àáa]nh ph[ốôồo](?=\s)/g, 'Thành phố').replace(/Ph[ưu][ờởớợơ]ng(?=\s)/g, 'Phường'));
 const soLan = s => s.replace(/[OoQ]/g, '0').replace(/[lI|í!‡]/g, '1').replace(/[Ss]/g, '5').replace(/B/g, '8');
 function timNgay(s) {
   const m = s.match(/([\dOolI|‡]{1,2})\s*[\/.\-⁄ ]\s*([\dOolI|‡]{1,2})\s*[\/.\-⁄ ]\s*([\dOolI|]{4})(?!\d)/); if (m) { const d = docNgay([m[1], m[2], m[3]].map(soLan).join('/')); if (d) return d; }
   const f = phang(s), n = f.match(/ngay\s*(\d{1,2})\s*,?\s*th\S{1,3}g\s*(\d{1,2})\s*,?\s*n\S?m\s*(\d{4})/); if (n) return docNgay(`${n[1]}/${n[2]}/${n[3]}`);
   const y = f.match(/(?:^|\D)((?:19|20)\d\d)(?:\D|$)/); return y ? y[1] : '';
 }
-const timSo = s => { const m = soLan(s.split('\n')[0].replace(/[a-zà-ỹ]{2,}[\s\S]*$/i, '')).match(/\d[\d .]{7,18}/); return m ? m[0].replace(/\D/g, '') : ''; };
+/* Số viết trong từng ô kẻ: "0|5|6|…", "0 5 6 …" hoặc mỗi ô một dòng. Vạch kẻ hay bị đọc thành chữ l, dấu gạch nên chỉ nhận khi đếm đúng 12 chữ số */
+function soTrongO(s) { const d = s.split('\n').map(gon).filter(Boolean), o = []; for (const x of d) { if (/^\d$/.test(x)) o.push(x); else break; } if (o.length === 12) return o.join(''); const h = (d[0] || '').match(/^\D{0,4}((?:\d ){11}\d)(?!\d)/); if (h) return h[1].replace(/ /g, ''); const v = d[0] || ''; if ((v.match(/[|[\]\/\\]/g) || []).length < 5) return null; const n = v.replace(/[oOQ]/g, '0').replace(/\D/g, ''); return n.length === 12 && n[0] === '0' ? n : ''; }
+const timSo = s => { const o = soTrongO(s); if (o !== null) return o; const m = soLan(s.split('\n')[0].replace(/[a-zà-ỹ]{2,}[\s\S]*$/i, '')).match(/\d[\d .]{7,18}/); return m ? m[0].replace(/\D/g, '') : ''; };
 
 /* ── Mã QR trên thẻ căn cước: các mục cách nhau bằng dấu | . Nhận theo nội dung từng mục nên thẻ mẫu cũ, mẫu mới đều đọc được ── */
 function docQR(s) {
@@ -65,9 +67,9 @@ function docCuoc(chu, loai) { // các mục về một người; mục sau tên 
   const r = {}, phu = { cha: {}, me: {}, khac: {} }; let ai = '';
   const dat = (k, v) => { if (!v) return; const o = ai && ['ns', 'cc', 'dt', 'qt', 'gt', 'nghe', 'noTT', 'que', 'sdt', 'tg'].includes(k) ? phu[ai] : r; if (!o[k]) o[k] = v; };
   for (const { k, gt } of catNhan(chu)) {
-    if (k === 'ten') { const t = chuCai(dongDau(gt)); if (t && t.includes(' ')) { if (!r.ten) { r.ten = t; ai = ''; } else if (t !== r.ten) ai = 'khac'; } } else if (k === 'cha' || k === 'me') { const t = chuCai(dongDau(gt)); if (t) { if (!r[k]) r[k] = t; ai = k; } } else if (k === 'khac') ai = 'khac'; else if (k === 'chuho') { const t = chuCai(dongDau(gt)); if (t) r.chuHo = r.chuHo || t; }
+    if (k === 'ten') { const t = chuCai(dongDau(gt)); if (t && t.includes(' ')) { if (!r.ten) { r.ten = t; ai = ''; } else if (t !== r.ten) ai = 'khac'; } } else if (k === 'cha' || k === 'me') { const t = chuCai(dongDau(gt)); if (t) { if (!r[k]) r[k] = t; ai = k; } } else if (k === 'khac') ai = 'khac'; else if (k === 'ccKhac') { const n = timSo(gt); if (n.length === 12 && !r.ccChu) r.ccChu = n; } else if (k === 'chuho') { const t = chuCai(dongDau(gt)); if (t) r.chuHo = r.chuHo || t; }
     else if (k === 'ns') dat('ns', timNgay(gt.slice(0, 60))); else if (k === 'gt') { const g = phang(gt).match(/^\W*(nam|nu|n)(?![a-z])/); if (g) dat('gt', g[1] === 'nam' ? 'Nam' : 'Nữ'); } else if (k === 'cc') { const n = timSo(gt); if (n.length === 12 || n.length === 9) dat('cc', n); else if (n.length > 7 && !ai) r.ccLoi = n; }
-    else if (k === 'sdt') { const n = timSo(gt); if (/^0\d{8,10}$/.test(n)) dat('sdt', n); } else if (k === 'que' || k === 'noTT' || k === 'noTam') dat(k, diaChi(gt)); else if (k === 'han') { const n = timNgay(gt.slice(0, 60)); if (n.length === 10) dat('han', n); }
+    else if (k === 'sdt') { const n = timSo(gt); if (/^0\d{8,10}$/.test(n)) dat('sdt', n); } else if (k === 'que' || k === 'noTT' || k === 'noTam') dat(k, diaChi(gt.replace(/^\s*(?:địa chỉ|chỗ ở|số nhà)\s*:?\s*/i, ''))); else if (k === 'han') { const n = timNgay(gt.slice(0, 60)); if (n.length === 10) dat('han', n); }
     else if (k === 'dt') { const t = gon(dongDau(gt).split(/[;,.\d(]/)[0]).split(' ').slice(0, 2).join(' '); if (/^\p{L}[\p{L} ]+$/u.test(t)) dat('dt', t); } else if (k === 'tg') { const t = gon(dongDau(gt).split(/[;,.\d(]/)[0]); if (/^\p{L}[\p{L} ]{2,20}$/u.test(t)) dat('tg', t); } else if (k === 'qt') { const t = gon(dongDau(gt).split(/[;,.\d(]/)[0]); if (/^\p{L}[\p{L} ]{2,20}$/u.test(t) && !/vie?t|nam/.test(phang(t))) dat('qt', t); }
     else if (k === 'nghe') { const t = gon(dongDau(gt).split(/[;]/)[0]); if (t.length > 2) dat('nghe', t); } else if (k === 'qh') { const t = gon(dongDau(gt).split(/[;,.\d(]/)[0]); if (/^\p{L}[\p{L} ]{1,20}$/u.test(t)) r.qh = r.qh || t; }
   }
@@ -93,19 +95,65 @@ function docXacMinh(chu) {
 }
 
 const LOAI_GIAY = { qr: 'Mã QR căn cước', cancuoc: 'Thẻ căn cước', khaisinh: 'Giấy khai sinh', khaitu: 'Giấy chứng tử, báo tử', cutru: 'Giấy tờ cư trú', xacminh: 'Văn bản xác minh', khac: 'Văn bản' };
-function loaiGiay(chu) { const f = khongDau(chu); return /khai tu|chung tu\b|bao tu/.test(f) && !/chung tu (?:ke toan|goc)/.test(f) ? 'khaitu' : /giay khai sinh|trich luc khai sinh|khai sinh \(ban sao/.test(f) ? 'khaisinh' : /xac minh/.test(f) && /cong an/.test(f) ? 'xacminh' : /thay doi thong tin cu tru|tam tru|thong tin ve cu tru|xac nhan thong tin/.test(f) ? 'cutru' : /can cuoc|full name|date of birth|citizen|place of|idvnm/.test(f) ? 'cancuoc' : 'khac'; }
+function loaiGiay(chu) { const f = khongDau(chu); return /khai tu|chung tu\b|bao tu/.test(f) && !/chung tu (?:ke toan|goc)/.test(f) ? 'khaitu' : /giay khai sinh|trich luc khai sinh|khai sinh \(ban sao/.test(f) ? 'khaisinh' : /xac minh/.test(f) && /cong an/.test(f) ? 'xacminh' : /thay doi thong tin cu tru|tam tru|thong tin ve cu tru|xac nhan thong tin/.test(f) ? 'cutru' : /can cuoc|full name|date of birth|citizen|place of|idvnm|dac diem nhan d|personal ident/.test(f) ? 'cancuoc' : 'khac'; }
+
+/* ── Tờ khai cư trú (CT01): bảng "Những thành viên trong hộ gia đình cùng thay đổi" ── */
+const RE_TV = /(?:\d{1,2} ?[.)]? ?)?(?:nh\S{1,3}g ?)?thanh ?vien ?trong ?ho ?gia ?dinh[^\n]*/, HET_TV = /y ?kien ?cua|nguoi ?k\S ?khai|chu ?thich|xac ?nhan ?cua|ngay ?\d{1,2} ?th\S{1,3}g ?\d/;
+const DAU_BANG = /chu dem|va ten|n\S?m ?sinh|dinh ?danh|ca nhan|^\W*nhan(?:\W|$)|quan he|voi chu|ngay ?, ?thang|^\W*(?:tinh|gioi(?: tinh)?|ho|s?tt)\W*$/, NGAY_BANG = /[\dOolI|‡]{1,2}\s*[\/.\-⁄]\s*[\dOolI|‡]{1,2}\s*[\/.\-⁄]\s*[\dOolI|]{4}(?!\d)/;
+const RE_QH = /^(?:chu ho|vo|chong|con|cha|bo|me|anh|chi|em|chau|chat|ong|ba|co|chu|bac|di|cau|mo|thim|duong|nguoi|ban|o nho|o thue|khac)(?![a-z])/;
+function catBang(chu) { const f = phang(chu), m = f.match(RE_TV); if (!m) return { truoc: chu, bang: '', sau: '' }; const a = m.index + m[0].length, h = f.slice(a).search(HET_TV), b = h < 0 ? chu.length : a + h; return { truoc: chu.slice(0, m.index), bang: chu.slice(a, b), sau: chu.slice(b) }; }
+/* Họ tên trong ô bảng: bỏ số thứ tự, vạch kẻ; tách chữ bị dính sau họ */
+function tenBang(s) {
+  let t = gon(s.replace(/[^\p{L}\s'-]/gu, ' ')).split(' ').filter(Boolean); while (t.length > 1 && t[0].length === 1 && !/^[Yy]$/.test(t[0])) t.shift();
+  if (t.length === 1 && t[0].length > 4) { const p = phang(t[0]), ho = Object.keys(HO).map(x => phang(x)).filter(x => p.startsWith(x) && p.length > x.length + 1).sort((a, b) => b.length - a.length)[0]; if (ho) { const c = t[0].slice(ho.length), d = /^(thi|van)[a-z]/.test(phang(c)) ? c.slice(0, 3) + ' ' + c.slice(3) : c; t = [t[0].slice(0, ho.length), ...d.split(' ')]; } }
+  return suaTen(t.join(' '));
+}
+/* Mỗi người neo theo ngày sinh hoặc số định danh. Bảng trong ảnh, PDF thì một người một dòng; trong Word thì mỗi ô một dòng */
+function docThanhVien(bang) {
+  const ds = [], tu_ = s => gon(s.replace(/^\W*\d{1,2}(?!\d)[^\p{L}]*/u, '')).split(' ').filter(Boolean), laTen = r => s => { const t = tu_(s).filter(x => /\p{L}/u.test(x)); return !/[,:;\d]/.test(tu_(s).join(' ')) && t.length > 1 && t.length < 7 && t.filter(x => r.test(x) && LA.test(phang(x)) && !/^TT$/.test(x)).length >= Math.max(2, t.length - 1); }, hoa = laTen(/^\p{Lu}{2,}$/u), ten_ = laTen(/^\p{Lu}\p{L}*$/u); let cur = null, cho = [], sot = 0;
+  const sau = (p, s) => { const g = phang(s).match(/(?:^|[^a-z])(nam|nu)(?![a-z])/); if (g && !p.gt) p.gt = g[1] === 'nam' ? 'Nam' : 'Nữ'; const m = s.replace(/(?<=\d)[oO]|[oO](?=\d)/g, '0').match(/(?:\d[ .]?){9,12}(?!\d)/), n = m ? m[0].replace(/\D/g, '') : ''; if (!p.cc && (n.length === 12 || n.length === 9)) p.cc = n; const c = gon((m ? s.slice(s.search(/\d[\d .oO]{8}/) + m[0].length) : g ? s.slice(phang(s).indexOf(g[1]) + g[1].length) : s).replace(/[^\p{L}\s]/gu, ' ')); if (!p.qh && RE_QH.test(phang(c))) p.qh = c.split(' ').slice(0, 4).join(' '); };
+  const them = (truoc, ns, con) => { let ten = tenBang(truoc); if (!ten.includes(' ')) { const t = cho.filter(hoa), c = cho[cho.length - 1] || ''; ten = tenBang([...(t.length ? t.slice(-2) : ten_(c) ? [c] : []), truoc].join(' ')); } else if (cho.some(hoa)) { const c = ds[ds.length - 1], d = cho.filter(hoa); if (c && !c.oRieng) c.ngoTen = 1; sot += c ? 0 : d.length; } cho = []; if (ten.split(' ').length > 6) ten = ''; cur = { ten: ten.includes(' ') ? ten : '', ...(ns ? { ns } : {}) }; if (!ten.includes(' ') || (ns || '').length < 10) cur.ngoTen = 1; cur.oRieng = !/[\p{L}\d]/u.test(con); ds.push(cur); sau(cur, con); };
+  for (const x of bang.split('\n').map(gon)) {
+    if (!/[\p{L}\d]/u.test(x)) continue; const f = phang(x), m = x.match(NGAY_BANG); if (m) { them(x.slice(0, m.index), timNgay(m[0]), x.slice(m.index + m[0].length)); continue; } if (DAU_BANG.test(f)) continue;
+    const so = x.search(/(?:\d[ .]?){12}(?!\d)/); if (cur?.oRieng) { if (/^\W*\d{1,2}\W*$/.test(x)) { cur = null; continue; } if (/^\W*(nam|nu)\W*$/.test(f) || so >= 0 || (!cur.qh && (cur.gt || cur.cc) && RE_QH.test(f) && !hoa(x))) { sau(cur, x); continue; } cur = null; }
+    if (so >= 0) { const g = f.slice(0, so).search(/(?:^|[^a-z])(?:nam|nu)[^a-z]*$/), truoc = x.slice(0, g > 0 ? g : so); them(truoc, '', x.slice(g > 0 ? g : so)); continue; }
+    if (/\p{L}{2}/u.test(x)) cho.push(x);
+  }
+  sot += cho.filter(hoa).length; return { ds: ds.filter(p => p.ten || p.cc || p.ns).map(({ oRieng, ...p }) => p), sot };
+}
+/* Dòng đầu của một tờ giấy mới: quốc hiệu hoặc tên loại giấy */
+const RE_DAU = /(?:^|\n)[^a-z\n]{0,6}(?:[^\n]*cong ?h\S{1,3} ?x\S ?h\S{1,2}i ?ch|to ?khai ?thay ?d\S{1,2}i|giay ?khai ?sinh|trich ?luc ?khai|giay ?xac ?nhan|phieu ?(?:khai|xac|de ?nghi|thong ?tin|thu ?thap))/;
+const dauTo = chu => { const f = phang(String(chu || '')), c = f.search(/chu ?thich/); return RE_DAU.test((c > 0 ? f.slice(0, c) : f).split('\n').filter(x => x.trim()).slice(0, 24).join('\n')); };
+/* Một file chữ có nhiều tờ nối nhau thì cắt ra từng tờ */
+function tachTo(chu) {
+  const d = chu.split('\n'), f = d.map(phang), tim = r => f.flatMap((x, i) => r.test(x) ? [i] : []); let a = tim(/cong ?hoa ?xa ?hoi ?chu/); if (a.length < 2) a = tim(/^[^a-z]{0,6}to ?khai ?thay ?doi ?thong ?tin ?cu ?tru\W*$/); if (a.length < 2) return [chu];
+  return a.map((x, i) => d.slice(i ? x : 0, a[i + 1] ?? d.length).join('\n').trim()).filter(Boolean);
+}
+const laThe = chu => loaiGiay(chu) === 'cancuoc' && !/y kien cua|chu thich|ke khai|thanh vien trong/.test(phang(chu));
+/* Chấm một lần đọc tờ khai: đủ mục, đủ người thì điểm cao. `lai`: còn thiếu nên đáng đọc lại theo cách khác */
+function chamTo(chu) {
+  const f = phang(chu); if (!RE_TV.test(f) && !/to ?khai ?thay ?d\S{1,2}i/.test(f)) return { diem: 0, lai: false }; const r = docChu(chu), dau = /to ?khai ?thay ?d\S{1,2}i/.test(f), du = p => p.ten && (p.ns || '').length === 10 && p.cc;
+  return { diem: ['ten', 'ns', 'cc', 'sdt', 'noTam', 'han', 'chuHo', 'gt'].filter(k => r.ng[k]).length + r.tv.reduce((s, x) => s + (du(x.ng) ? 3 : .5) + (x.ng.qh ? .3 : 0), 0) - r.sot, lai: (dau && !du(r.ng)) || r.sot > 0 || r.tv.some(x => !du(x.ng)) };
+}
 
 /* Đọc một đoạn chữ. `yeu`: các từ máy đọc không chắc, để đánh dấu mục cần xem lại */
 function docChu(chu, yeu) {
-  chu = String(chu || '').normalize('NFC').replace(/\r/g, '').replace(/[ \t\u00a0]+/g, ' '); const loai = loaiGiay(chu), ng = docCuoc(chu, loai), z = docMRZ(chu), ngo = new Set();
+  chu = String(chu || '').normalize('NFC').replace(/\r/g, '').replace(/[ \t\u00a0]+/g, ' '); const loai = loaiGiay(chu), { truoc, bang, sau } = catBang(chu), ng = docCuoc(truoc, loai), z = docMRZ(chu), ngo = new Set(), tv = docThanhVien(bang);
   if (z) { for (const k of ['cc', 'ns', 'gt']) if (z[k]) ng[k] = z[k]; if (!ng.ten && z.tenKD) { ng.ten = z.tenKD; ngo.add('ten'); } }
-  if (!ng.cc) { const m = chu.match(/(?<!\d)0\d{11}(?!\d)/); if (m && !(ng.sdt || '').includes(m[0])) ng.cc = m[0]; } if (ng.cc) delete ng.ccLoi;
+  /* Tờ khai do chính chủ hộ đứng tên: mục nào đọc không ra thì lấy ở mục chủ hộ hoặc phần ký tên */
+  if (loai === 'cutru') { const chuHo = /^chu h/.test(phang(ng.qh || '')); if (!ng.ten && ng.chuHo && chuHo) { ng.ten = ng.chuHo; ngo.add('ten'); } if (!ng.cc && ng.ten) { const t = phang(ng.ten), k = [...phang(sau || truoc).matchAll(/ho ?va ?ten ?:? ?([a-z ]+)[^\n]*\n[^\n]{0,4}s\S? ?dinh ?danh ?ca ?nhan ?:? ?(\d{12})(?!\d)/g)].find(m => m[1].trim().startsWith(t)), n = k ? k[2] : chuHo || (ng.chuHo && phang(ng.chuHo) === t) ? ng.ccChu : ''; if (n) { ng.cc = n; ngo.add('cc'); } } }
+  delete ng.ccChu; if (!ng.cc) { const m = truoc.match(/(?<!\d)0\d{11}(?!\d)/); if (m && !(ng.sdt || '').includes(m[0])) ng.cc = m[0]; } if (ng.cc) delete ng.ccLoi;
+  const loi = soat(ng, ngo, yeu);
+  return { loai, ng, ngo: [...ngo], loi, sot: tv.sot, tv: tv.ds.map(({ ngoTen, ...p }) => { const o = new Set(ngoTen ? ['ten', ...(p.ns?.length === 10 ? [] : ['ns'])] : []), l = soat(p, o, yeu); return { ng: p, ngo: [...o], loi: l }; }), xm: loai === 'xacminh' ? docXacMinh(chu) : null, chu };
+}
+/* Đánh dấu những mục đáng ngờ của một người; trả về lỗi ở số định danh nếu có */
+function soat(ng, ngo, yeu) {
   if (/^\d{12}$/.test(ng.cc || '') && !ng.gt) { ng.gt = +ng.cc[3] % 2 ? 'Nữ' : 'Nam'; ngo.add('gt'); } // chữ số thứ 4 chẵn là nam, lẻ là nữ
   const loi = N.loiSoDinhDanh(ng); if (loi) { ngo.add('cc'); if (/năm sinh|thế kỷ/.test(loi)) ngo.add('ns'); if (/giới tính/.test(loi)) ngo.add('gt'); } if (ng.ns && (ng.ns > N.homNay() || ng.ns < '1900')) ngo.add('ns');
   for (const k of ['ten', 'cha', 'me']) if (ng[k] && tiengLa(ng[k])) ngo.add(k); // tên có tiếng không viết được trong tiếng Việt
   if (yeu?.size) for (const k in ng) if (String(k === 'ns' || k === 'han' ? N.hienNgay(ng[k]) : ng[k]).split(/[\s,.;:]+/).some(t => t && yeu.has(khongDau(t)))) ngo.add(k);
-  return { loai, ng, ngo: [...ngo], loi, xm: loai === 'xacminh' ? docXacMinh(chu) : null, chu };
+  return loi;
 }
-const B = { docQR, docChu, loaiGiay, docMRZ, docXacMinh, suaTen, timNgay, LOAI_GIAY };
+const B = { docThanhVien, dauTo, tachTo, laThe, chamTo, docQR, docChu, loaiGiay, docMRZ, docXacMinh, suaTen, timNgay, LOAI_GIAY };
 if (typeof module !== 'undefined' && module.exports) module.exports = B; else goc.BOC = B;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

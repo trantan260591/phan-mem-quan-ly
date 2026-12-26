@@ -79,6 +79,15 @@ function ngauNhienBD(S, ngay) {
     assert.equal(x.loai, 'xacminh'); assert.deepEqual(x.xm, { donVi: 'Công an xã Giả Định', ngay: '2026-12-18', so: '125/CAX-QLHC', nguoi: 'Trung tá Nguyễn Văn Mẫu', noiDung: 'Qua xác minh, công dân có đăng ký thường trú.' }); assert.equal(x.ng.cc, '068088000321'); assert.ok(x.ngo.includes('ten'));
     const s = B.docChu('Họ và tên: Đỗ Thị Dán\nNgày sinh: 1/2/1988\nCCCD: 079288000222'); assert.ok(s.ngo.includes('cc') && /thế kỷ/.test(s.loi)); assert.deepEqual(B.docChu('hôm nay trời đẹp').ng, {});
   });
+  await thu('tờ khai cư trú: bảng thành viên, nhiều tờ trong một file', () => {
+    const B = require(g + 'boc-tin.js'), dau = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\nTỜ KHAI THAY ĐỔI THÔNG TIN CƯ TRÚ\n', muc = '1. Họ, chữ đệm và tên: VÕ MINH TẠM\n2. Ngày, tháng, năm sinh: 12/04/1992 3. Giới tính: Nam\n4. Số định danh cá nhân: 0 5 6 0 9 2 0 0 0 1 1 1\n7. Họ, chữ đệm và tên chủ hộ: VÕ MINH TẠM 8. Mối quan hệ với chủ hộ: Chủ hộ\n10. Nội dung đề nghị: Đăng ký tạm trú tại 391/3 Đường Bịa Hai, thời hạn đến ngày 20/12/2028\n', cot = '11. Những thành viên trong hộ gia đình cùng thay đổi:\nTT Họ, chữ đệm và tên Ngày, tháng, năm sinh Giới tính Số định danh cá nhân Mối quan hệ với chủ hộ\n', cuoi = '\nÝ KIẾN CỦA CHỦ HỘ\nHọ và tên: VÕ MINH TẠM\nSố định danh cá nhân: 056092000111', gon = r => r.tv.map(x => [x.ng.ten, x.ng.ns, x.ng.gt, x.ng.cc, x.ng.qh]);
+    const can = [['LÊ THỊ GIẢ', '1994-06-05', 'Nữ', '056194000222', 'Vợ'], ['VÕ GIẢ CON', '2020-08-07', 'Nam', '056220000333', 'Con']];
+    const a = B.docChu(dau + muc + cot + '1 |LÊTHỊGIẢ 05/06/1994 | Nữ | 056194000222 Vợ\n__2 | VÕ GIẢ CON 07/08/2020. | (Nam. 056220000333 Con' + cuoi); assert.deepEqual(gon(a), can); assert.equal(a.ng.ten, 'VÕ MINH TẠM'); assert.equal(a.ng.cc, '056092000111'); assert.equal(a.sot, 0);
+    const w = B.docChu(dau + muc + cot.replace(/ (?=Họ|Ngày|Giới|Số|Mối)/g, '\n') + '1\nLê Thị Giả\n05/06/1994\nNữ\n056194000222\nVợ\n2\nVÕ GIẢ CON\n07/08/2020\nNam\n056220000333\nCon\n' + cuoi); assert.deepEqual(gon(w), can);
+    assert.equal(B.docChu(dau + muc + cot + cuoi).tv.length, 0); assert.equal(B.docChu(dau + muc + cot + '1 LÊ THỊ GIẢ 05/06/1994 Nữ 056194000222 Vợ\n2 VÕ GIẢ CON Con' + cuoi).sot, 1);
+    const x = B.docChu(dau + muc.replace('VÕ MINH TẠM\n2.', '\n2.').replace('0 5 6 0 9 2 0 0 0 1 1 1', '') + cot + cuoi); assert.equal(x.ng.ten, 'VÕ MINH TẠM'); assert.equal(x.ng.cc, '056092000111'); assert.ok(x.ngo.includes('ten') && x.ngo.includes('cc'));
+    const t = dau + muc + cot + cuoi; assert.equal(B.tachTo(t + '\n' + t + '\n' + t).length, 3); assert.equal(B.tachTo(t).length, 1); assert.ok(B.dauTo(t)); assert.ok(!B.dauTo(cot + '1 LÊ THỊ GIẢ 05/06/1994 Nữ 056194000222 Vợ' + cuoi));
+  });
   if (process.argv[2]) await thu('biểu mẫu: công thức khớp số đếm, chốt kỳ giữ số', async () => {
     const mau = JSON.parse(require('fs').readFileSync(process.argv[2])), S = bia(80); for (let i = 0; i < 60; i++) ngauNhienBD(S, '2026-12-' + (10 + nn(20)));
     N.datTay(S, '2026-12', 'CT12!I37', 9); N.datTay(S, '2026-12', 'CT12!I38', 2); N.datTay(S, '2026-12', 'KV8!G85', 25);
