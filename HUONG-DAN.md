@@ -31,6 +31,14 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - **Riêng tư**: mọi thứ chạy trên máy, không gửi ảnh đi đâu. Ảnh căn cước không được lưu. Ảnh văn bản xác minh chỉ lưu khi để dấu tích đính kèm.
 - **Máy cũ**: đọc chữ cần Chrome từ bản 91, Safari từ 16.4. Camera quét QR cần mở phần mềm từ trang web (https); mở từ tệp đã tải về trên điện thoại thì dùng nút chụp ảnh.
 
+## Soát địa bàn
+
+- Phần mềm so tên đường trong địa chỉ với **Các đường thuộc khu phố** (sửa trong Cài đặt). Địa chỉ ở đường khác thì vào mục **Địa chỉ không thuộc khu phố** của 🧾 Dữ liệu cần kiểm tra; bấm một nút để bỏ cả nhóm, hoặc mở từng người.
+- Chỉ báo khi chắc: có số nhà, có tên đường, tên đường không phải gõ sai một, hai chữ. Đường Nguyễn Văn Lượng thì không báo vì giấy tờ cũ ghi lẫn với Thống Nhất. Địa chỉ đúng đường nhưng số nhà ngoài ranh thì phần mềm không biết, phải tự xem.
+- Muốn bỏ một hộ bất kỳ: mở hộ, bấm **🚫 Bỏ cả hộ ra khỏi khu phố**.
+- Người bị bỏ ra không tính vào số liệu, không thành biến động giảm. Xem lại ở mục **Ngoài khu phố**, đưa lại được.
+- Nhập từ file quản lý Excel thì dòng có địa chỉ ở đường khác tự vào nhóm Ngoài khu phố.
+
 ## Khóa phần mềm
 
 - **Mật khẩu**: bắt buộc trên mỗi máy, ít nhất 8 ký tự. Sai 5 lần thì chờ 30 giây, mỗi lần sai tiếp chờ gấp đôi, lâu nhất 15 phút. Mở được thì đếm lại từ đầu.

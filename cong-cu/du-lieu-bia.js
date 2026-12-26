@@ -10,7 +10,7 @@ function bia(n) {
   for (let k = 0; k < n; k++) { const dc = `${1 + nn(400)}/${1 + nn(40)} ${lay(['Đường Bịa Một', 'Đường Bịa Hai'])}, Khu phố 10`, m = 1 + nn(6); for (let j = 0; j < m; j++) d.push(ng('TT', { so: 'HS' + k, dc, qh: j ? 'Con' : 'Chủ hộ', vang: nn(4) ? '' : lay(['NT', 'NX', 'TX']) })); }
   for (let k = 0; k < n / 4; k++) { const c = ng('TAM', { dc: `${k + 1} Đường Bịa Ba, Khu phố 10`, qh: 'Chủ hộ', nguon: lay(['NT', 'NX', 'TX']), tu: '2026-01-01', han: '2027-01-01', noTT: 'x' }); c.chu = c.ten; d.push(c); }
   for (let k = 0; k < n / 8; k++) d.push(ng('CDK', { dc: `${k + 1} Đường Bịa Bốn, Khu phố 10`, tu: '2026-01-01' }));
-  return H.taoMoi(d, {}).S;
+  return H.taoMoi(d, { duongKP: 'Đường Bịa Một, Đường Bịa Hai, Đường Bịa Ba, Đường Bịa Bốn' }).S;
 }
 return { nn, lay, ns, bia };
 };

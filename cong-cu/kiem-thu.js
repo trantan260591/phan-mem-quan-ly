@@ -88,6 +88,15 @@ function ngauNhienBD(S, ngay) {
     const x = B.docChu(dau + muc.replace('VÕ MINH TẠM\n2.', '\n2.').replace('0 5 6 0 9 2 0 0 0 1 1 1', '') + cot + cuoi); assert.equal(x.ng.ten, 'VÕ MINH TẠM'); assert.equal(x.ng.cc, '056092000111'); assert.ok(x.ngo.includes('ten') && x.ngo.includes('cc'));
     const t = dau + muc + cot + cuoi; assert.equal(B.tachTo(t + '\n' + t + '\n' + t).length, 3); assert.equal(B.tachTo(t).length, 1); assert.ok(B.dauTo(t)); assert.ok(!B.dauTo(cot + '1 LÊ THỊ GIẢ 05/06/1994 Nữ 056194000222 Vợ' + cuoi));
   });
+  await thu('soát địa bàn: chỉ báo địa chỉ chắc chắn ở đường khác, bỏ ra không thành biến động', () => {
+    const cd = { ...N.CD_MAC_DINH, duongKP: 'Đường Bịa Một, Bịa Hai Dài' }, ng = d => N.ngoaiKhuPho(d, cd);
+    for (const d of ['1/2 Đường Bịa Ba, Khu phố 10', '5A Hoàng Giả Lập', '12 Đường số 8']) assert.ok(ng(d), d);
+    for (const d of ['1/2 Bịa Một', '3 ĐƯỜNG BỊA MỘT - KP19', '7 Bịa Hai Dai', '7 Bịa Hai Dàii', 'Đường Bịa Ba', 'Khu phố 10', '9, Khu phố 10', '999/9 Nguyễn Văn Lượng', '']) assert.ok(!ng(d), d);
+    assert.ok(!N.ngoaiKhuPho('1 Đường Bịa Ba', { ...cd, duongKP: '' }));
+    const S = require('./du-lieu-bia.js')(3).bia(30); S.cd.duongKP = 'Đường Bịa Một, Đường Bịa Hai, Đường Bịa Ba'; const k = N.kiemTra(S).ngoaiKP, can = S.p.filter(p => p.dien === 'CDK').map(p => p.id); assert.deepEqual(k.map(x => x.id).sort(), can.sort());
+    const a = N.baoCao(S, '2026-12'), e = N.ghi(S, { loai: 'SUA', ngay: '2026-12-26', pSua: k.map(x => ({ id: x.id, dat: { tt: 'ngoai' } })) }), b = N.baoCao(S, '2026-12'); assert.equal(b.nay.nk.CDK, 0); assert.equal(b.nay.nk.TT, a.nay.nk.TT); assert.equal(b.bienDong.length, a.bienDong.length); assert.equal(N.kiemTra(S).ngoaiKP.length, 0);
+    N.huyBienDong(S, e.id); assert.equal(N.baoCao(S, '2026-12').nay.nk.CDK, a.nay.nk.CDK); S.p.find(p => p.id === can[0]).bq = ['ngoaiKP']; assert.equal(N.kiemTra(S).ngoaiKP.length, can.length - 1);
+  });
   if (process.argv[2]) await thu('biểu mẫu: công thức khớp số đếm, chốt kỳ giữ số', async () => {
     const mau = JSON.parse(require('fs').readFileSync(process.argv[2])), S = bia(80); for (let i = 0; i < 60; i++) ngauNhienBD(S, '2026-12-' + (10 + nn(20)));
     N.datTay(S, '2026-12', 'CT12!I37', 9); N.datTay(S, '2026-12', 'CT12!I38', 2); N.datTay(S, '2026-12', 'KV8!G85', 25);
