@@ -315,3 +315,8 @@ table.sl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .bd-the p{margin:4px 0}
 .bd-ten{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:6px}
 .bd-ten b{font-size:1.1rem;color:var(--navy)}
+.bd-lop{display:flex;gap:8px;flex-wrap:wrap}
+.bd-lop button{flex:1 1 0;text-align:center;justify-content:center;min-height:40px;padding:6px 8px;border:1px solid var(--vien);border-radius:999px;background:#fff;font:inherit;font-size:.85rem;font-weight:700;white-space:nowrap;color:#6b7685;text-decoration:line-through}
+.bd-lop button[aria-pressed=true]{text-decoration:none;border-width:2px;border-color:currentColor;color:#1c2430}
+.bd-lop .l1[aria-pressed=true]{color:#c62828}
+.bd-lop .l3[aria-pressed=true]{color:#8f5a00}

@@ -33,14 +33,16 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 ## Bản đồ số nhà
 
-- **🗺️ Bản đồ**: ranh khu phố, thửa đất, số mới (đỏ), số cũ (đen), số không đổi (xanh). Chấm xanh là nhà có người trong danh sách. Kéo một ngón, phóng to hai ngón, bấm vào số nhà để xem các hộ ở đó.
-- **Tìm bằng số cũ hay số mới đều được**, trên bản đồ và ở ô tìm ngoài trang chính. Chi tiết hộ có dòng **Theo bản đồ**.
-- Nguồn: bản đồ cấp số nhà Phường 10 cũ (2012) ghép với bản đồ phân chia khu phố (ranh mới). Khu phố 10 mới gồm phần lớn khu phố 19 cũ và một phần khu phố 18 cũ, nên hồ sơ ghi "Khu phố 18", "Khu phố 19" vẫn có thể là Khu phố 10.
+- **🗺️ Bản đồ**: ranh khu phố, thửa đất, số mới (đỏ), số cũ (đen), số cũ nhất (nâu), số không đổi (xanh). Ba nút **Số mới**, **Số cũ**, **Số cũ nhất** bật tắt từng loại. Chấm xanh là nhà có người trong danh sách. Kéo một ngón, phóng to hai ngón, bấm vào số nhà để xem các hộ ở đó.
+- **Tìm bằng số mới, số cũ hay số cũ nhất đều được**, trên bản đồ và ở ô tìm ngoài trang chính. Số cũ nhất viết kiểu tổ/số nhà, như 12/3. Tìm bằng số cũ nhất thì lớp chữ nâu tự bật. Số nằm ngoài khu phố thì bản đồ chỉ nó ở gần đâu. Chi tiết hộ có dòng **Theo bản đồ** ghi đủ các đời số.
+- Nguồn: bản đồ cấp số nhà Phường 10 cũ (2012) ghép với bản đồ phân chia khu phố (ranh mới) và bản đồ địa chính cả phường cũ (số cũ nhất). Khu phố 10 mới gồm phần lớn khu phố 19 cũ và một phần khu phố 18 cũ, nên hồ sơ ghi "Khu phố 18", "Khu phố 19" vẫn có thể là Khu phố 10.
 - Bản đồ được mã hóa bằng khóa rút từ các tệp mẫu báo cáo trong gói dữ liệu, máy đã kích hoạt thì tự mở. Bản chưa mã hóa để ngoài kho.
 
 ## Soát địa bàn
 
 - **Có bản đồ thì xét theo bản đồ trước**: số nhà nằm trong ranh là thuộc khu phố, kể cả ghi bằng số cũ; số nằm ngoài ranh thì báo, kèm nơi nó nằm. Không thấy trên bản đồ mới xét theo số bắt đầu của đường.
+- **Số trùng**: số cũ nhất đánh theo tổ nên cùng một số có thể nằm ở hai nơi, một trong và một ngoài khu phố. Phần mềm xét thêm ghi chú "hệ thống ghi … Khu phố N" của người trong hộ; ghi chú không giúp được thì để ở mục chưa rõ, không tự xếp ra ngoài.
+- Người đã bị bỏ ra vì bản đồ trước chưa có số cũ nhất, nay thấy nhà ở trong khu phố, thì hiện lại ở dòng vàng để đưa về.
 - **Số nhà chưa thấy trên bản đồ khu phố** (trong 🧾 Kiểm tra dữ liệu): số cũ không có trên bản đồ, số ghi nhầm đường, nhà sát ngoài ranh cùng hẻm với nhà trong khu phố. Mở hộ, bấm **✅ Đúng là thuộc khu phố** hoặc **🚫 Bỏ cả hộ**.
 - Ghi chú "hệ thống ghi Khu phố 18, 19" không còn bị nhắc rà soát nếu số nhà có trên bản đồ.
 

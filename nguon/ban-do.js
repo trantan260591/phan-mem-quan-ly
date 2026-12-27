@@ -10,8 +10,8 @@ async function khoa(mau) {
 const BANDO = {
   async khoaLai(d, mau) { const g = await N.dongGoi(await khoa(mau), d); return { v: 1, iv: N.b64(g.iv), ct: N.b64(g.ct) }; },
   async mo(g, mau) { return N.moGoi(await khoa(mau), { iv: N.tuB64(g.iv), ct: N.tuB64(g.ct) }); },
-  /* Gắn bản đồ vào thẻ canvas. xem: {x, y, s, ca: đang xem cả khu phố thì khung đổi cỡ là căn lại} giữ lại giữa các lần vẽ lại; co(i): nhà i có người trong danh sách; bam(i): bấm vào nhà i */
-  gan(cv, d, { xem, co, chon, bam }) {
+  /* Gắn bản đồ vào thẻ canvas. xem: {x, y, s, ca: đang xem cả khu phố thì khung đổi cỡ là căn lại} giữ lại giữa các lần vẽ lại; co(i): nhà i có người trong danh sách; bam(i): bấm vào nhà i; hien: { 0: số cũ, 1: số mới, 3: số cũ nhất } lớp chữ đang bật */
+  gan(cv, d, { xem, co, chon, bam, hien }) {
     const ct = cv.getContext('2d'), duong = a => { const p = new Path2D(); let x = a[0], y = a[1]; p.moveTo(x, y); for (let i = 2; i < a.length; i += 2) p.lineTo(x += a[i], y += a[i + 1]); return p; };
     const nen = d._ve || (d._ve = { thua: d.thua.map(duong), ranh: duong(d.ranh), khac: d.khac.map(duong) });
     let W = 0, H = 0, hen = 0, sel = chon, bo = [0, 0, 0, 0];
@@ -28,11 +28,12 @@ const BANDO = {
       ct.lineWidth = 2.6 / s; ct.strokeStyle = '#6a1b9a'; ct.stroke(nen.ranh);
       ct.setTransform(r, 0, 0, r, 0, 0); const trong = (x, y) => x > -80 && y > -80 && x < W + 80 && y < H + 80;
       ct.fillStyle = 'rgba(46,125,80,.34)'; const bk = Math.max(2, Math.min(17 * s, 26)); d.nha.forEach((a, i) => { const x = raX(a[3]), y = raY(a[4]); if (trong(x, y) && co(i)) { ct.beginPath(); ct.arc(x, y, bk, 0, 7); ct.fill(); } });
-      const MAU = ['#1c2430', '#c62828', '#1d4fd7'];
-      for (const c of d.chu) { const cao = c[5] * s; if (cao < 5.5) continue; const x = raX(c[2]), y = raY(c[3]); if (trong(x, y)) chuXoay(c[1], c[2], c[3], c[4], cao, MAU[c[0]]); }
+      const MAU = ['#1c2430', '#c62828', '#1d4fd7', '#8f5a00'];
+      for (const c of d.chu) { if (!thay(c)) continue; const cao = c[5] * s; if (cao < 5.5) continue; const x = raX(c[2]), y = raY(c[3]); if (trong(x, y)) chuXoay(c[1], c[2], c[3], c[4], cao, MAU[c[0]]); }
       for (const t of d.ten) chuXoay(t[0], t[1], t[2], t[3], Math.max(11, Math.min(26, 55 * s)), '#1e3a5f', 1);
       for (const i of sel) { const a = d.nha[i], x = raX(a[3]), y = raY(a[4]); ct.lineWidth = 3; ct.strokeStyle = '#e08a00'; ct.beginPath(); ct.arc(x, y, Math.max(13, 26 * s), 0, 7); ct.stroke(); }
     };
+    const thay = c => c[0] === 2 ? hien[0] || hien[1] : hien[c[0]]; // chữ xanh: số mới trùng số cũ
     const ve = () => { if (!hen) hen = requestAnimationFrame(that); };
     const phong = (k, px, py) => { xem.ca = 0; const x = vaoX(px), y = vaoY(py); xem.s = kep(xem.s * k); xem.x = x - (px - W / 2) / xem.s; xem.y = y + (py - H / 2) / xem.s; ve(); };
     const den = i => { xem.ca = 0; const a = d.nha[i]; xem.s = Math.max(xem.s, .75); xem.x = a[3]; xem.y = a[4]; ve(); };
@@ -43,11 +44,11 @@ const BANDO = {
     cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ng.set(e.pointerId, vt(e)); if (ng.size === 1) di = 0; else { di = 99; cu = hai(); } };
     cv.onpointermove = e => { const a = ng.get(e.pointerId); if (!a) return; const b = vt(e); ng.set(e.pointerId, b); if (ng.size === 1) { di += Math.hypot(b[0] - a[0], b[1] - a[1]); if (di > 5) { xem.ca = 0; xem.x -= (b[0] - a[0]) / xem.s; xem.y += (b[1] - a[1]) / xem.s; ve(); } } else if (ng.size === 2 && cu) { const n = hai(); xem.x -= (n.x - cu.x) / xem.s; xem.y += (n.y - cu.y) / xem.s; phong(n.d / cu.d, n.x, n.y); cu = n; } };
     cv.onpointerup = e => { const a = ng.get(e.pointerId); ng.delete(e.pointerId); cu = null; if (!a || ng.size || di > 8) return; const x = vaoX(a[0]), y = vaoY(a[1]), gan = Math.max(35, 18 / xem.s); let i = -1, m = gan;
-      for (const c of d.chu) { if (c[6] < 0) continue; const g = c[4] * Math.PI / 180, w = c[1].length * c[5] * .3, k = Math.hypot(c[2] + Math.cos(g) * w - Math.sin(g) * c[5] / 2 - x, c[3] + Math.sin(g) * w + Math.cos(g) * c[5] / 2 - y); if (k < m) { m = k; i = c[6]; } } bam(i); };
+      for (const c of d.chu) { if (c[6] < 0 || !thay(c)) continue; const g = c[4] * Math.PI / 180, w = c[1].length * c[5] * .3, k = Math.hypot(c[2] + Math.cos(g) * w - Math.sin(g) * c[5] / 2 - x, c[3] + Math.sin(g) * w + Math.cos(g) * c[5] / 2 - y); if (k < m) { m = k; i = c[6]; } } bam(i); };
     cv.onpointercancel = e => { ng.delete(e.pointerId); cu = null; };
     cv.onwheel = e => { e.preventDefault(); phong(Math.exp(-e.deltaY * .0015), ...vt(e)); };
     new ResizeObserver(co_).observe(cv.parentElement); co_();
-    return { toan, phong: k => phong(k, W / 2, H / 2), chon(a, toi) { sel = a; if (toi && a.length) den(a[0]); ve(); } };
+    return { toan, veLai: ve, phong: k => phong(k, W / 2, H / 2), chon(a, toi) { sel = a; if (toi && a.length) den(a[0]); ve(); } };
   },
 };
 goc.BANDO = BANDO; if (typeof module !== 'undefined') module.exports = BANDO;

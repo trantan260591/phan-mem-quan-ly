@@ -17,9 +17,9 @@ function banDo(S) {
   const duong = ['Bịa Một', 'Bịa Hai', 'Bịa Ba'], N = require('../nguon/loi.js'), nha = [], chu = [], thua = [], ngoai = [], da = new Set();
   for (const x of S.h) {
     const { so, duong: d } = N.tachNha(x.dc), st = duong.indexOf(d), k = da.size; if (st < 0 || da.has(st + so)) continue; da.add(st + so);
-    if (k % 5 === 3) continue; if (k % 5 === 4) { ngoai.push([st, so, '', '9', 40, 1]); continue; }
-    const X = (nha.length % 25) * 80 + 40, Y = Math.floor(nha.length / 25) * 120 + 40, i = nha.length, cu = k % 5 === 2; nha.push([st, cu ? so : '', cu ? String(5000 + k) : so, X, Y]); thua.push([X - 40, Y - 40, 80, 0, 0, 120, -80, 0, 0, -120]);
-    chu.push([cu ? 1 : 2, nha[i][2], X - 20, Y, 20, 18, i]); if (cu) chu.push([0, so, X - 20, Y + 30, 0, 16, i]);
+    if (k % 5 === 3) continue; if (k % 5 === 4) { ngoai.push([st, so, '', '9', 40, 1, '55', 0]); continue; }
+    const X = (nha.length % 25) * 80 + 40, Y = Math.floor(nha.length / 25) * 120 + 40, i = nha.length, cu = k % 5 === 2; nha.push([st, cu ? so : '', cu ? String(5000 + k) : so, X, Y, `${900 + i}/7`, '']); thua.push([X - 40, Y - 40, 80, 0, 0, 120, -80, 0, 0, -120]);
+    chu.push([cu ? 1 : 2, nha[i][2], X - 20, Y, 20, 18, i]); chu.push([3, `${900 + i}/7`, X - 20, Y - 25, 0, 13, i]); if (cu) chu.push([0, so, X - 20, Y + 30, 0, 16, i]);
   }
   const H = Math.ceil(nha.length / 25) * 120; return { v: 1, duong, kpCu: ['77'], ranh: [0, 0, 2000, 0, 0, H, -2000, 0, 0, -H], khac: [[-300, 0, 0, H]], thua, nha, chu, ngoai, ten: [['ĐƯỜNG BỊA MỘT', 1000, -80, 0], ['ĐƯỜNG BỊA HAI', 1000, H + 60, 0]] };
 }
