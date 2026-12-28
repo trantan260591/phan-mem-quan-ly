@@ -102,6 +102,17 @@ function ngauNhienBD(S, ngay) {
     } finally { N.datBanDo(null); }
     assert.equal(N.kiemTra(S).chuaRo.length, 0);
   });
+  await thu('cơ sở kinh doanh: thêm, xóa, hoàn tác, nhắc hạn, gộp hai máy', () => {
+    const S = require('./du-lieu-bia.js')(9).bia(5), nho = o => JSON.parse(JSON.stringify(o)), a = N.luuMuc(S, 'cs', '', { ten: 'Quán Bịa', dc: '1/2 Bịa Một', dk: false, gc: '' }), b = N.luuMuc(S, 'cs', '', { ten: 'Tiệm Bịa', dc: '3 Bịa Hai', tt: 'tam' });
+    assert.deepEqual([Object.keys(a).sort(), S.cs.length], [['dc', 'id', 'ten', 'u'], 2]); N.luuMuc(S, 'cs', b.id, { tt: '' }); assert.ok(!('tt' in b) && S.cs.length === 2);
+    const [G, , , , K] = N.LOAI_HC, hs = (cs, loai, ngay, han, tep) => N.luuMuc(S, 'hc', '', { cs: cs.id, loai, ngay, han, tep }), x1 = hs(a, G, '2024-01-01', '2026-01-01', [{ id: 't1' }]), nhac = () => N.hanCS(S, '2026-12-28').map(x => [x.id, x.con]);
+    assert.deepEqual(nhac(), [[x1.id, -361]]); hs(a, G, '2026-01-02', '2028-01-01'); assert.deepEqual(nhac(), [], 'giấy mới thay giấy cũ');
+    const k1 = hs(b, K, '2026-12-01', '2026-12-30'), k2 = hs(b, K, '2026-12-02', '2027-06-01', [{ id: 't2' }, { id: 't3' }]); assert.deepEqual(nhac(), [[k1.id, 2]]); N.luuMuc(S, 'hc', k1.id, { kn: true }); assert.deepEqual(nhac(), []); N.luuMuc(S, 'hc', k1.id, { kn: '' }); N.luuMuc(S, 'cs', b.id, { tt: 'nghi' }); assert.deepEqual(nhac(), []);
+    assert.deepEqual([...N.tepDung(S)].sort(), ['t1', 't2', 't3']);
+    const A = nho(S), B = nho(S), lai = N.xoaMuc(A, 'cs', b.id); assert.deepEqual([A.cs.length, A.hc.length], [1, 2]); N.luuMuc(B, 'hc', '', { cs: b.id, loai: K }); const m = N.luuMuc(B, 'hc', '', { cs: a.id, loai: K }); const g = N.gop(A, B).S;
+    assert.deepEqual([g.cs.map(c => c.id), g.hc.length, g.hc.some(x => x.id === m.id)], [[a.id], 3, true], 'cơ sở xóa ở máy này thì hồ sơ thêm ở máy kia cũng bỏ'); lai(); assert.deepEqual([A.cs.length, A.hc.length, N.gop(A, B).S.hc.length], [2, 4, 6]);
+    const cu = nho(S); delete cu.cs; delete cu.hc; assert.equal(N.gop(cu, S).S.hc.length, 4); assert.equal(N.gop(S, cu).S.cs.length, 2); assert.deepEqual(N.hanCS(cu, '2026-12-28'), []);
+  });
   await thu('bản đồ ba đời số: số cũ nhất, số trùng hai bên đường, ghi chú khu phố trong hồ sơ', async () => {
     const nha = [[0, '714/7', '714/9', 0, 0, '834/5', ''], [0, '', '704/2', 0, 0, '836/1', '704'], [1, '9349', '9373', 0, 0, '8119/5', ''], [1, '', '9001', 0, 0, '862 862A', ''], [0, '', '722', 0, 0, '869/5A', '']];
     const ngoai = [[0, '834/5', '8551', '7', 24, 1, '13', 1], [0, '836/1A', '8547/6', '7', 36, 1, '13', 1], [1, '9349', '', '', 9, 1, '18', 0], [0, '3860/10', '', '', 13, 0, '18', 0], [0, '3860/12', '', '', 12, 0, '18', 0], [1, '8126/3', '9325/6', '', 63, 1, '18', 1], [0, '834/9', '8565', '7', 41, 1, '', 1], [1, '862', '9714', '', 32, 1, '', 1]];

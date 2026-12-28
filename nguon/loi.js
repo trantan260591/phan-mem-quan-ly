@@ -260,7 +260,7 @@ const CD_MAC_DINH = {
   cachHoVang: 'het', nhacHan: 30, khoaSau: 10, tenNgan: 'KP10',
   mauCT12: 'Mẫu CT12 ban hành\n theo TT số 53/2025/TT-BCA\nngày 01/7/2025',
 };
-const trangTrong = () => ({ v: 1, cd: { ...CD_MAC_DINH }, p: [], h: [], e: [], k: {}, tay: {}, x: {}, t: Date.now() });
+const trangTrong = () => ({ v: 1, cd: { ...CD_MAC_DINH }, p: [], h: [], e: [], cs: [], hc: [], k: {}, tay: {}, x: {}, t: Date.now() });
 
 /* Các trường ảnh hưởng tới số liệu báo cáo */
 const TRUONG_BC = ['tt', 'dien', 'hoId', 'gt', 'ns', 'vang', 'nguon', 'tv', 'dac', 'qh'];
@@ -767,17 +767,46 @@ function kiemTra(S, ngay) {
   return kq;
 }
 
+/* ───────── Cơ sở kinh doanh ─────────
+   S.cs: cơ sở { id, u, ten, dc, nganh, hinhThuc, tt: 'tam' | 'nghi' (trống là đang hoạt động), tu, chu, cc, sdt, ql, sdtQL, so, nguoi, dk: true nếu ngành nghề có điều kiện về an ninh, trật tự, gc }
+   S.hc: hồ sơ của cơ sở { id, u, cs, loai, ten, so, ngay, han, noi, nd, kn: true nếu không nhắc hạn nữa, tep: [{ id, ten, kieu, co }] }
+   Nội dung tệp đính kèm không nằm trong S mà cất riêng trong kho trên máy (KHO.catTep), để mỗi lần lưu danh sách không phải ghi lại hết ảnh. */
+const LOAI_HC = ['Giấy chứng nhận đăng ký kinh doanh', 'Giấy chứng nhận đủ điều kiện về an ninh, trật tự', 'Hồ sơ phòng cháy, chữa cháy', 'Bản cam kết', 'Biên bản kiểm tra', 'Xử phạt vi phạm', 'Hợp đồng thuê mặt bằng', 'Danh sách người làm việc', 'Giấy tờ của chủ cơ sở', 'Khác'];
+const HC_THAY = new Set([0, 1, 3, 6, 7].map(i => LOAI_HC[i])); // loại mà bản mới thay bản cũ, chỉ nhắc hạn của bản mới nhất
+const TT_CS = { hd: 'Đang hoạt động', tam: 'Tạm ngưng', nghi: 'Đã nghỉ' };
+/* Thêm hoặc sửa một mục trong S.cs, S.hc; ô để trống thì bỏ hẳn */
+function luuMuc(S, k, id, dat) {
+  const a = S[k] || (S[k] = []); let o = id && a.find(x => x.id === id); S.t = Math.max(Date.now(), (S.t || 0) + 1); if (!o) { o = { id: maMoi(k === 'cs' ? 'c' : 's') }; a.push(o); }
+  for (const f in dat) if (dat[f] === '' || dat[f] == null || dat[f] === false || (Array.isArray(dat[f]) && !dat[f].length)) delete o[f]; else o[f] = dat[f];
+  o.u = S.t; return o;
+}
+/* Xóa một cơ sở (kèm mọi hồ sơ) hoặc một hồ sơ. Trả về hàm hoàn tác */
+function xoaMuc(S, k, id) {
+  const bo = { cs: (S.cs || []).filter(x => k === 'cs' && x.id === id), hc: (S.hc || []).filter(x => k === 'cs' ? x.cs === id : x.id === id) }; S.t = Math.max(Date.now(), (S.t || 0) + 1);
+  for (const j of ['cs', 'hc']) { const m = new Set(bo[j].map(x => x.id)); S[j] = (S[j] || []).filter(x => !m.has(x.id)); for (const i of m) S.x[i] = S.t; }
+  return () => { S.t = Math.max(Date.now(), S.t + 1); for (const j of ['cs', 'hc']) for (const x of bo[j]) { delete S.x[x.id]; x.u = S.t; S[j].push(x); } };
+}
+/* Hồ sơ hết hạn hoặc sắp hết hạn của cơ sở chưa nghỉ: [{ id, cs, con: số ngày còn lại }] */
+function hanCS(S, nay) {
+  const co = new Set((S.cs || []).filter(c => c.tt !== 'nghi').map(c => c.id)), m = new Map(), luc = x => x.ngay || x.han || '';
+  for (const x of S.hc || []) { if (!co.has(x.cs)) continue; const k = HC_THAY.has(x.loai) ? x.cs + '|' + x.loai : x.id, c = m.get(k); if (!c || luc(x) >= luc(c)) m.set(k, x); }
+  return [...m.values()].filter(x => x.han && !x.kn).map(x => ({ id: x.id, cs: x.cs, con: cachNgay(nay, x.han) })).filter(x => x.con <= S.cd.nhacHan).sort((a, b) => a.con - b.con);
+}
+/* Mã các tệp đính kèm đang dùng */
+const tepDung = S => new Set((S.hc || []).flatMap(x => (x.tep || []).map(t => t.id)));
+
 /* ───────── Gộp dữ liệu hai máy ─────────
    Bản ghi sửa sau thắng; biến động của hai bên cộng lại; cái đã xóa ở một bên thì xóa hẳn. */
 function gop(A, B) {
   const S = { v: 1, cd: (B.cd.u || 0) > (A.cd.u || 0) ? B.cd : A.cd, x: { ...A.x }, t: Math.max(A.t || 0, B.t || 0), goi: A.goi || B.goi };
   for (const i in B.x) S.x[i] = Math.max(S.x[i] || 0, B.x[i]);
   const kq = { them: 0, moi: 0 };
-  for (const k of ['p', 'h', 'e']) {
-    const m = new Map(A[k].map(o => [o.id, o]));
-    for (const o of B[k]) { const c = m.get(o.id); if (!c) { m.set(o.id, o); if (!S.x[o.id]) kq.them++; } else if ((o.u || 0) > (c.u || 0)) { m.set(o.id, o); kq.moi++; } }
+  for (const k of ['p', 'h', 'e', 'cs', 'hc']) {
+    const m = new Map((A[k] || []).map(o => [o.id, o]));
+    for (const o of B[k] || []) { const c = m.get(o.id); if (!c) { m.set(o.id, o); if (!S.x[o.id]) kq.them++; } else if ((o.u || 0) > (c.u || 0)) { m.set(o.id, o); kq.moi++; } }
     S[k] = [...m.values()].filter(o => !S.x[o.id]);
   }
+  { const co = new Set(S.cs.map(c => c.id)); S.hc = S.hc.filter(x => co.has(x.cs)); } // cơ sở đã xóa ở máy kia thì bỏ luôn hồ sơ
   S.k = { ...A.k }; for (const k in B.k) if (!S.k[k] || (B.k[k].u || 0) > (S.k[k].u || 0)) S.k[k] = B.k[k];
   S.tay = {}; for (const T of [A.tay, B.tay]) for (const k in T) { S.tay[k] = S.tay[k] || {}; for (const o in T[k]) if (!S.tay[k][o] || T[k][o][1] > S.tay[k][o][1]) S.tay[k][o] = T[k][o]; }
   return { S, kq };
@@ -810,6 +839,6 @@ const boNham = (p, dc) => { if (!bd || !(p.bq || []).includes('trongKP') || (p.b
 const NK = { khongDau, gon, docNgay, hienNgay, congNgay, congThang, cachNgay, homNay, duTuoi, tuoi, dichKy, kyCua, khoangKy, tenKy, phanLoaiNoiO, tachNha, xepDiaBan, duongKP, datBanDo, traNha, xepHo, tenNha, chuanSo, banDo: () => bd && bd.d, soSanhSo, soSanhNha,
   DIEN, PV, DAC, DIEM_TV, LOAI, LOI, CD_MAC_DINH, trangTrong, chiMuc, chuHo, tenChuHo, kyDaChot, kyMo, kyDinhChinh, ghi, sua, suaHo, lapBienDong, huyBienDong, demHoDoi, soNguoi,
   trangThaiCuoiKy, dem, baoCao, soLieuBieu, CONG_DON, TAY_DON, KE_THUA, giaTriTay, keThua, datTay, chuTheoKy, chotKy, moKy, TRANG, cotSo, cotChu, boMa, maHoa, docCongThuc,
-  kiemTra, loiSoDinhDanh, gop, maMoi, b64, tuB64, qua, khoaTu, dongGoi, moGoi, taoKhoa, bocKhoa, moKhoa, taoMa, chuanMa, ngauNhien, VONG };
+  LOAI_HC, TT_CS, luuMuc, xoaMuc, hanCS, tepDung, kiemTra, loiSoDinhDanh, gop, maMoi, b64, tuB64, qua, khoaTu, dongGoi, moGoi, taoKhoa, bocKhoa, moKhoa, taoMa, chuanMa, ngauNhien, VONG };
 if (typeof module !== 'undefined' && module.exports) module.exports = NK; else goc.NK = NK;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

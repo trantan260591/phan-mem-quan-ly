@@ -11,7 +11,7 @@ const BANDO = {
   async khoaLai(d, mau) { const g = await N.dongGoi(await khoa(mau), d); return { v: 1, iv: N.b64(g.iv), ct: N.b64(g.ct) }; },
   async mo(g, mau) { return N.moGoi(await khoa(mau), { iv: N.tuB64(g.iv), ct: N.tuB64(g.ct) }); },
   /* Gắn bản đồ vào thẻ canvas. xem: {x, y, s, ca: đang xem cả khu phố thì khung đổi cỡ là căn lại} giữ lại giữa các lần vẽ lại; co(i): nhà i có người trong danh sách; bam(i): bấm vào nhà i; hien: { 0: số cũ, 1: số mới, 3: số cũ nhất } lớp chữ đang bật */
-  gan(cv, d, { xem, co, chon, bam, hien }) {
+  gan(cv, d, { xem, co, kd, chon, bam, hien }) {
     const ct = cv.getContext('2d'), duong = a => { const p = new Path2D(); let x = a[0], y = a[1]; p.moveTo(x, y); for (let i = 2; i < a.length; i += 2) p.lineTo(x += a[i], y += a[i + 1]); return p; };
     const nen = d._ve || (d._ve = { thua: d.thua.map(duong), ranh: duong(d.ranh), khac: d.khac.map(duong) });
     let W = 0, H = 0, hen = 0, sel = chon, bo = [0, 0, 0, 0];
@@ -28,6 +28,7 @@ const BANDO = {
       ct.lineWidth = 2.6 / s; ct.strokeStyle = '#6a1b9a'; ct.stroke(nen.ranh);
       ct.setTransform(r, 0, 0, r, 0, 0); const trong = (x, y) => x > -80 && y > -80 && x < W + 80 && y < H + 80;
       ct.fillStyle = 'rgba(46,125,80,.34)'; const bk = Math.max(2, Math.min(17 * s, 26)); d.nha.forEach((a, i) => { const x = raX(a[3]), y = raY(a[4]); if (trong(x, y) && co(i)) { ct.beginPath(); ct.arc(x, y, bk, 0, 7); ct.fill(); } });
+      if (kd) { const q = Math.max(5, bk * .9); ct.fillStyle = '#e07b00'; d.nha.forEach((a, i) => { const x = raX(a[3]), y = raY(a[4]); if (trong(x, y) && kd(i)) ct.fillRect(x - q / 2, y - q / 2, q, q); }); }
       const MAU = ['#1c2430', '#c62828', '#1d4fd7', '#8f5a00'];
       for (const c of d.chu) { if (!thay(c)) continue; const cao = c[5] * s; if (cao < 5.5) continue; const x = raX(c[2]), y = raY(c[3]); if (trong(x, y)) chuXoay(c[1], c[2], c[3], c[4], cao, MAU[c[0]]); }
       for (const t of d.ten) chuXoay(t[0], t[1], t[2], t[3], Math.max(11, Math.min(26, 55 * s)), '#1e3a5f', 1);

@@ -24,6 +24,16 @@ async function moVoi(k) {
   return { S, mau };
 }
 
+/* Tệp đính kèm: mã hóa thẳng, không nén vì ảnh và PDF đã nén sẵn */
+const AES = iv => ({ name: 'AES-GCM', iv });
+/* File sao lưu: dòng đầu là JSON, sau đó là các tệp đính kèm nối nhau. File không có tệp đính kèm thì chỉ có dòng JSON */
+const docManh = b => b.arrayBuffer().catch(() => { throw new Error('Không đọc được file này. Hãy chọn lại file'); });
+async function docDau(b) {
+  const manh = []; let tu = b.size;
+  for (let i = 0; i < b.size; i += 4194304) { const u = new Uint8Array(await docManh(b.slice(i, i + 4194304))), k = u.indexOf(10); if (k >= 0) { manh.push(u.subarray(0, k)); tu = i + k + 1; break; } manh.push(u); }
+  return { chu: await new Blob(manh).text(), tu };
+}
+
 const KHO = {
   coDuLieu: async () => !!(await doc('boc')),
   /* Tạo mới trên máy này với mật khẩu mk */
@@ -60,13 +70,32 @@ const KHO = {
   /* Kiểm mật khẩu, báo lỗi nếu sai */
   thu: async mk => { await thuMK(mk); return true; },
   tt: async () => (await doc('tt')) || {}, datTt: async v => cat('tt', { ...(await KHO.tt()), ...v }),
-  /* File sao lưu: khóa dữ liệu vẫn được bọc bằng mật khẩu của máy này */
-  async saoLuu(S, mau) { const boc = await doc('boc'), g = await N.dongGoi(khoa, { S, mau }); return JSON.stringify({ loai: 'nhan-ho-khau', v: 1, ngay: new Date().toISOString(), boc, iv: N.b64(g.iv), ct: N.b64(g.ct) }); },
-  async moSaoLuu(chu, mk) {
-    let j; try { j = JSON.parse(chu); } catch (e) { throw new Error('File này không phải file sao lưu của phần mềm'); }
+  async catTep(id, u) { const iv = N.ngauNhien(12); await cat('tep:' + id, { iv, ct: new Uint8Array(await crypto.subtle.encrypt(AES(iv), khoa, u)) }); },
+  async docTep(id) { const g = await doc('tep:' + id); return g ? new Uint8Array(await crypto.subtle.decrypt(AES(g.iv), khoa, g.ct)) : null; },
+  dsTep: async () => (await dsKhoa()).filter(k => String(k).startsWith('tep:')).map(k => k.slice(4)),
+  /* Tệp không còn hồ sơ nào dùng: giữ thêm 30 ngày để còn quay lại bản cũ được, rồi mới xóa hẳn */
+  async donTep(dung) {
+    const bo = (await KHO.tt()).boTep || {}, moi = {}; for (const id of await KHO.dsTep()) if (!dung.has(id)) { const t = bo[id] || Date.now(); if (Date.now() - t > 2592e6) await xoa('tep:' + id); else moi[id] = t; }
+    if (JSON.stringify(bo) !== JSON.stringify(moi)) await KHO.datTt({ boTep: moi });
+  },
+  /* File sao lưu: khóa dữ liệu vẫn được bọc bằng mật khẩu của máy này. `dung`: mã các tệp đính kèm cần gửi kèm */
+  async saoLuu(S, mau, dung) {
+    const boc = await doc('boc'), g = await N.dongGoi(khoa, { S, mau }), dau = { loai: 'nhan-ho-khau', v: 1, ngay: new Date().toISOString(), boc, iv: N.b64(g.iv), ct: N.b64(g.ct) }, tep = [], than = [];
+    for (const id of dung || []) { const t = await doc('tep:' + id); if (t) { tep.push([id, N.b64(t.iv), t.ct.length]); than.push(new Blob([t.ct])); } }
+    return tep.length ? new Blob([JSON.stringify({ ...dau, v: 2, tep }), '\n', ...than]) : JSON.stringify(dau);
+  },
+  /* b: file sao lưu (Blob, File) hoặc chữ. Trả { S, mau, tep } với tep dùng cho nhapTep */
+  async moSaoLuu(b, mk) {
+    if (typeof b === 'string') b = new Blob([b]); const { chu, tu } = await docDau(b); let j; try { j = JSON.parse(chu); } catch (e) { throw new Error('File này không phải file sao lưu của phần mềm'); }
     if (j.loai !== 'nhan-ho-khau') throw new Error('File này không phải file sao lưu của phần mềm');
     let k; try { k = await N.moKhoa(j.boc, mk); } catch (e) { throw new Error('Mật khẩu của file sao lưu không đúng (là mật khẩu của máy đã tạo ra file)'); }
-    return N.moGoi(k, { iv: N.tuB64(j.iv), ct: N.tuB64(j.ct) });
+    return { ...await N.moGoi(k, { iv: N.tuB64(j.iv), ct: N.tuB64(j.ct) }), tep: { b, tu, k, ds: j.tep || [] } };
+  },
+  /* Lấy các tệp đính kèm trong file sao lưu về máy này. Trả { them, hong } */
+  async nhapTep({ b, tu, k, ds }, dung) {
+    const co = new Set(await KHO.dsTep()), kq = { them: 0, hong: 0 };
+    for (const [id, iv, n] of ds) { const u = b.slice(tu, tu + n); tu += n; if (co.has(id) || !dung.has(id)) continue; let r; try { r = new Uint8Array(await crypto.subtle.decrypt(AES(N.tuB64(iv)), k, await u.arrayBuffer())); } catch (e) { kq.hong++; continue; } await KHO.catTep(id, r); kq.them++; }
+    return kq;
   },
   async moGoiNhung(goi, ma) {
     const k = await N.khoaTu(N.chuanMa(ma), N.tuB64(goi.muoi), goi.vong);

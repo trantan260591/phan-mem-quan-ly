@@ -64,6 +64,16 @@ async function docPDF(u, tien) {
   const con = d.numPages - n; v.destroy(); ra[0].dau = 1; ra.con = con; return ra;
 }
 
+/* Vẽ các trang PDF ra ảnh để xem, tối đa 30 trang. moi(ảnh, trang, tổng số trang) được gọi sau mỗi trang, trả false thì dừng */
+async function vePDF(u, moi) {
+  const L = await moPDF(), v = L.getDocument({ data: u, isEvalSupported: false, useSystemFonts: true }); let d; try { d = await v.promise; } catch (e) { throw new Error(e?.name === 'PasswordException' ? 'File PDF này có mật khẩu' : 'Không mở được file PDF này'); }
+  for (let i = 1; i <= Math.min(d.numPages, 30); i++) {
+    const p = await d.getPage(i), k = p.getViewport({ scale: 1 }), v2 = p.getViewport({ scale: Math.min(3, 1600 / Math.max(k.width, k.height)) }), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = v2.width; c.height = v2.height; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvasContext: x, viewport: v2 }).promise; const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85)); c.width = c.height = 0; if (moi(b, i, d.numPages) === false) break;
+  }
+  v.destroy();
+}
+
 /* ── Word .docx: lấy chữ trong document.xml ── */
 async function docWord(u) {
   let z; try { z = await goc.XL.giaiNen(u, t => t === 'word/document.xml'); } catch (e) { throw new Error('Không mở được file Word này. File .doc đời cũ thì lưu lại thành .docx'); } const x = z['word/document.xml']; if (!x) throw new Error('File này không phải Word .docx');
@@ -114,5 +124,5 @@ function gom(trang, mot) {
 }
 function docDan(chu) { const qr = []; const con = chu.split('\n').filter(d => !B.docQR(d.trim()) || !qr.push(d.trim())).join('\n'); return { chu: con.trim(), qr, yeu: new Set(), go: 1, dau: 1 }; }
 
-goc.QUET = { docTep, docTrang, docMa, docKhung: c => goi('qr', diem(c)), docThem, xoayTrang, gom, docDan, anhLuu, ve, moAnh, dong, coSIMD };
+goc.QUET = { docTep, vePDF, docTrang, docMa, docKhung: c => goi('qr', diem(c)), docThem, xoayTrang, gom, docDan, anhLuu, ve, moAnh, dong, coSIMD };
 })(globalThis);

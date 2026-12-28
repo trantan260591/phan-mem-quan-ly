@@ -8,7 +8,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 - **Trang chính**: các ô thống kê, ô tìm, nút lọc theo diện, danh sách hộ. Bấm vào hộ để xem từng người, cạnh mỗi người có 👁️ chi tiết, ✏️ sửa, 🗑️ xóa.
 - **Đầu trang**: 💾 sao lưu, 📊 xuất nhập Excel, 📄 báo cáo CT12, KV8, CV777, 🔑 mật khẩu, khuôn mặt, tự khóa, 🔒 khóa ngay.
-- **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🗺️ Bản đồ, 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
+- **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🗺️ Bản đồ, 🏪 Cơ sở kinh doanh, 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
 
 ## Dùng hằng ngày
 
@@ -37,6 +37,15 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - **Tìm bằng số mới, số cũ hay số cũ nhất đều được**, trên bản đồ và ở ô tìm ngoài trang chính. Số cũ nhất viết kiểu tổ/số nhà, như 12/3. Tìm bằng số cũ nhất thì lớp chữ nâu tự bật. Số nằm ngoài khu phố thì bản đồ chỉ nó ở gần đâu. Chi tiết hộ có dòng **Theo bản đồ** ghi đủ các đời số.
 - Nguồn: bản đồ cấp số nhà Phường 10 cũ (2012) ghép với bản đồ phân chia khu phố (ranh mới) và bản đồ địa chính cả phường cũ (số cũ nhất). Khu phố 10 mới gồm phần lớn khu phố 19 cũ và một phần khu phố 18 cũ, nên hồ sơ ghi "Khu phố 18", "Khu phố 19" vẫn có thể là Khu phố 10.
 - Bản đồ được mã hóa bằng khóa rút từ các tệp mẫu báo cáo trong gói dữ liệu, máy đã kích hoạt thì tự mở. Bản chưa mã hóa để ngoài kho.
+
+## Cơ sở kinh doanh
+
+- Mở bằng thẻ **🏪 Cơ sở kinh doanh** gần đầu trang chính, nút cùng tên dưới ô tìm, hoặc nút **+** rồi **🏪 Thêm cơ sở kinh doanh**. Cũng thêm được từ chi tiết một hộ hay từ một số nhà trên bản đồ, khi đó địa chỉ điền sẵn.
+- **Mỗi cơ sở gắn với một địa chỉ.** Chỉ bắt buộc tên và địa chỉ. Gõ địa chỉ thì phần mềm báo ngay nhà nằm ở đâu trên bản đồ, ngoài ranh hay chưa thấy. Số cũ hay số mới của cùng một nhà đều nối được với nhau, nên mở cơ sở thấy hộ ở cùng địa chỉ, mở hộ thấy cơ sở ở đó, và trên bản đồ nhà có cơ sở hiện ô màu cam.
+- **Mỗi cơ sở có hồ sơ riêng.** Mở cơ sở, bấm **➕ Thêm hồ sơ**, chọn loại (giấy đăng ký kinh doanh, giấy đủ điều kiện về an ninh trật tự, hồ sơ phòng cháy, bản cam kết, biên bản kiểm tra, xử phạt…), ghi số, ngày, nội dung và đính kèm ảnh chụp, PDF, Word, Excel. Mỗi tệp tối đa 25 MB; ảnh được thu nhỏ còn cạnh dài 2000 điểm. Ảnh và PDF xem ngay trong phần mềm.
+- Hồ sơ có **Có giá trị đến ngày** thì được nhắc trước theo số ngày đặt ở ⚙️ Cài đặt. Giấy cùng loại nộp lại thì chỉ xét bản mới nhất. Cơ sở **Đã nghỉ** thì thôi nhắc.
+- Danh sách tìm được theo tên, địa chỉ, chủ cơ sở, số giấy tờ; **📊 Xuất Excel** ra hai trang: cơ sở và hồ sơ.
+- Ảnh, tệp đính kèm được mã hóa, cất riêng trên máy và có trong file sao lưu. Tệp đã bỏ được giữ thêm 30 ngày rồi mới xóa hẳn khỏi máy.
 
 ## Soát địa bàn
 
