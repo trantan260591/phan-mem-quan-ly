@@ -43,6 +43,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - **Có bản đồ thì xét theo bản đồ trước**: số nhà nằm trong ranh là thuộc khu phố, kể cả ghi bằng số cũ; số nằm ngoài ranh thì báo, kèm nơi nó nằm. Không thấy trên bản đồ mới xét theo số bắt đầu của đường.
 - **Số trùng**: số cũ nhất đánh theo tổ nên cùng một số có thể nằm ở hai nơi, một trong và một ngoài khu phố. Phần mềm xét thêm ghi chú "hệ thống ghi … Khu phố N" của người trong hộ; ghi chú không giúp được thì để ở mục chưa rõ, không tự xếp ra ngoài.
 - Người đã bị bỏ ra vì bản đồ trước chưa có số cũ nhất, nay thấy nhà ở trong khu phố, thì hiện lại ở dòng vàng để đưa về.
+- Số nhà cán bộ đã xác nhận không thuộc khu phố thì ghi vào mục `xacNhan` của bản đồ trước khi mã hóa, phần mềm xếp thẳng ra ngoài.
 - **Số nhà chưa thấy trên bản đồ khu phố** (trong 🧾 Kiểm tra dữ liệu): số cũ không có trên bản đồ, số ghi nhầm đường, nhà sát ngoài ranh cùng hẻm với nhà trong khu phố. Mở hộ, bấm **✅ Đúng là thuộc khu phố** hoặc **🚫 Bỏ cả hộ**.
 - Ghi chú "hệ thống ghi Khu phố 18, 19" không còn bị nhắc rà soát nếu số nhà có trên bản đồ.
 

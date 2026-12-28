@@ -119,6 +119,7 @@ const timDuong = (k, ds) => { const i = ds.findIndex(d => k.includes(d)); return
    d: { duong: [tên đường], kpCu: [số khu phố cũ gộp thành khu phố này],
         nha: [[đường, số cũ, số mới, x, y, số cũ nhất, số cũ khác]], nhiều số thì cách nhau dấu cách
         soatLai: ['đường|số'] những số bản đồ trước báo nhầm là ở ngoài,
+        xacNhan: ['đường|số'] những số cán bộ đã xác nhận không thuộc khu phố,
         ngoai: [[đường (-1 nếu không rõ), số, số mới của nhà đó ('' nếu chính là số mới), khu phố mới nếu biết, cách ranh (m), 1 nếu chắc là ngoài, khu phố cũ nếu biết, 1 nếu là số cũ nhất]], ... phần vẽ } */
 let bd = null;
 const chuanSo = s => s.toUpperCase().replace(/\s+/g, '').split('/').map(x => x.replace(/^0+(?=\d)/, '')).join('/').replace(/[/.\-]+$/, '');
@@ -129,7 +130,7 @@ function datBanDo(d) {
   const gom = cot => { const m = new Map(); d.nha.forEach((a, i) => { for (const j of cot) if (a[j]) for (const s of a[j].split(' ')) them(m, s, i); }); for (const v of m.values()) v.sort((x, y) => !d.nha[x][2] - !d.nha[y][2]); return m; }, ngoai = new Map(), ngKe = new Map(), ke = new Map();
   for (const a of d.ngoai) { them(ngoai, a[1], a); const t = tachSo(a[1]); if (t) them(ngKe, t.join(''), a); }
   d.nha.forEach((a, i) => { for (const s of new Set([a[1], a[6], a[5]].filter(Boolean).join(' ').split(' '))) { const t = tachSo(s); if (t) them(ke, t[0], { n: t[1], s, i }); } });
-  bd = { d, ten: d.duong.map(khongDau), moi: gom([2]), cu: gom([1, 6]), dau: gom([5]), ngoai, ngKe, ke, soatLai: new Set(d.soatLai || []) };
+  bd = { d, ten: d.duong.map(khongDau), moi: gom([2]), cu: gom([1, 6]), dau: gom([5]), ngoai, ngKe, ke, soatLai: new Set(d.soatLai || []), xacNhan: new Set(d.xacNhan || []) };
 }
 const tenNha = a => `${(a[2] || a[6] || a[1] || a[5]).split(' ')[0]} ${bd.d.duong[a[0]] || ''}`.trim();
 const noiNgoai = a => (a[2] ? `ở gần ${a[2]} ${bd.d.duong[a[0]] || ''}`.trim() : `nằm ngoài ranh, cách ${a[4]} m`) + (a[3] ? `, thuộc khu phố ${a[3]}` : '');
@@ -143,6 +144,7 @@ function traNha(dc) {
   if (st < 0 && /[a-z]{2}/.test(k) && !/nguyen van luong/.test(k)) return { nha: [], gc: 'đường này không có trên bản đồ khu phố' };
   const hopDuong = a => a[0] === st || (to && (a[0] < 0 || a[7])), xep = (a, b) => (b[0] === st) - (a[0] === st) || a[4] - b[4], ng = lay(bd.ngoai).filter(hopDuong).sort(xep), conCo = ng.length ? `số này còn có ${noiNgoai(ng[0])}, ngoài khu phố` : '';
   const moi = lay(bd.moi), cu = lay(bd.cu), dau = lay(bd.dau);
+  if (bd.xacNhan.has(st + '|' + s)) return { kq: 'ngoai', nha: [], ng, xacNhan: 1, gc: `${ng.length ? `${cung(cu).length ? `nhà mang số mới ${so}` : 'trên bản đồ'} ${noiNgoai(ng[0])}; ` : ''}đã xác nhận không thuộc khu phố` };
   if (cung(moi).length) return { kq: 'trong', nha: cung(moi), moi: 1, gc: '' };
   if (cung(cu).length) {
     const m = ng.find(a => !a[2] && a[0] === st);
@@ -166,7 +168,7 @@ const ghiKP = p => (p.gc || '').match(/hệ thống ghi.*?(?:khu ph[oôố]|kp)\
 /* Xếp cả hộ: như xepDiaBan, thêm số khu phố cũ ghi trong hồ sơ để phân biệt khi cùng một số nhà có ở cả trong và ngoài khu phố.
    ps: người trong hộ; ghiNha: số khu phố ghi ở hộ khác cùng địa chỉ. Trả { kq, gc } */
 function xepHo(dc, ps, cd, ghiNha) {
-  const kq = xepDiaBan(dc, cd), t = traNha(dc); if (!t) return { kq, gc: '' };
+  const kq = xepDiaBan(dc, cd), t = traNha(dc); if (!t || t.xacNhan) return { kq, gc: t?.gc || '' };
   const minh = k => k === cd.soKP || bd.d.kpCu.includes(k), ho = [...new Set(ps.map(ghiKP).filter(Boolean))], g = ho.length ? ho : ghiNha || [], dung = g.some(minh), K = g.join(', ');
   const ng = [...(t.ng || []), ...(t.canhNg || [])].find(a => a[6] && g.includes(a[6]));
   if (kq !== 'ngoai' && !t.moi && ho.length && !dung) {
