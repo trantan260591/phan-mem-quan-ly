@@ -144,6 +144,62 @@ function ngauNhienBD(S, ngay) {
     const a = N.baoCao(S, '2026-12'), e = N.ghi(S, { loai: 'SUA', ngay: '2026-12-26', pSua: k.map(x => ({ id: x.id, dat: { tt: 'ngoai' } })) }), b = N.baoCao(S, '2026-12'); assert.equal(b.nay.nk.CDK, 0); assert.equal(b.nay.nk.TT, a.nay.nk.TT); assert.equal(b.bienDong.length, a.bienDong.length); assert.equal(N.kiemTra(S).ngoaiKP.length, 0);
     N.huyBienDong(S, e.id); assert.equal(N.baoCao(S, '2026-12').nay.nk.CDK, a.nay.nk.CDK); S.p.find(p => p.id === can[0]).bq = ['ngoaiKP']; assert.equal(N.kiemTra(S).ngoaiKP.length, can.length - 1);
   });
+  /* Mẫu bịa: đủ các ô mà sổ công việc cộng vào, công thức chỉ có dòng cộng dồn */
+  const mauBia = () => {
+    const o = [...new Set(Object.values(N.VIEC).flatMap(v => v.cac))].map(r => [...r.split('!'), ['Ô bịa'], 0]), ct = {};
+    for (const r of ['A70', 'AG70', 'C50', 'G50', 'AA54', 'A60', 'G60', 'O60', ...'G J M P S Y AA AD AH AK'.split(' ').map(c => c + 85)]) o.push(['KV8', r, ['Ô bịa ' + r], 0]); o.push(['KV8', 'D65', ['Ô mật'], 1]);
+    for (const c of 'IJKLRSTU') { for (const d of [36, 37, 38]) o.push(['CT12', c + d, ['Ô bịa'], 0]); ct[`CT12!${c}39`] = `${c}36+${c}37-${c}38`; } return { o, ct };
+  };
+  const soBC = (S, ky) => N.soLieuBieu(S, ky, mauBia()), ba = (b, c) => [36, 37, 38, 39].map(d => b.o.CT12[c + d]);
+  await thu('sổ công việc: chưa dùng sổ thì mọi ô vẫn chờ nhập như trước', () => {
+    const S = bia(20), b = soBC(S, '2026-12'), r = Object.values(N.VIEC).flatMap(v => v.cac); assert.ok(r.every(x => b.nguon[x] === 'nhap')); assert.equal(N.viecThieu(S, '2026-12', b).length, Object.keys(N.VIEC).length); assert.deepEqual(N.soTuSo(S, '2026-12', mauBia()).o, {});
+    delete S.vc; assert.ok(soBC(S, '2026-12')); const T = N.gop(S, bia(3)).S; assert.deepEqual(T.vc, []);
+  });
+  await thu('sổ công việc: mỗi loại việc cộng đúng ô, tháng nào vào tháng đó', () => {
+    const S = bia(10), g = (l, v) => N.luuViec(S, l, null, { ngay: '2026-11-15', ...v }), o = () => soBC(S, '2026-12').o;
+    g('KT', { noi: 'HGD', luot: '3', nk: '12' }); g('KT', { noi: 'DL', luot: 1 }); g('KT', { noi: 'HGD', luot: 5, nk: 9, ngay: '2026-12-10' }); let b = o(); assert.deepEqual([b.CT12.B85, b.CT12.F85, b.CT12.D85, b.KV8.AB40, b.KV8.AE40], [3, 1, 0, 4, 12]); assert.equal(soBC(S, '2027-01').o.KV8.AE40, 9);
+    g('VP', { ht: 'M85', sl: 2 }); g('XN', { ng: 'O76', sl: 4 }); g('KN', { lo: 'tc', nhan: 1 }); g('TT', { D93: 5, N93: 2 }); g('TIN', { lv: 'tt', sl: 6, gt: 2 }); g('KK', { vu: 1, ng: 7 }); g('DT', { vl: 'A70', sl: 3 }); g('KC', { luot: 2, vp: 3, hc: 2, cx: 1 }); g('KV', { luot: 1 }); g('TH', { L: '0,5', AJ: '1,25' }); g('TH', { L: '0,1' }); g('BT', { nh: '110', bt: 1 });
+    b = o(); assert.deepEqual([b.CT12.M85, b.CT12.O76, b.CT12.T85, b.CT12.U85, b.CT12.D93, b.CT12.N93], [2, 4, 1, 0, 5, 2]); const k = b.KV8; assert.deepEqual([k.K14, k.P14, k.H14, k.X14, k.AA14, k.A70, k.AG70], [6, 2, 0, 1, 7, 3, 0]); assert.deepEqual([k.A90, k.G90, k.O90, k.U90, k.AG90, k.P99, k.L103, k.AJ103, k.AC110], [2, 3, 0, 2, 1, 1, .6, 1.25, 1]);
+    assert.equal(soBC(S, '2027-01').o.KV8.AC110, 0); assert.equal(k.D65, undefined);
+  });
+  await thu('sổ công việc: ghi thiếu, ghi sai thì báo, không lưu', () => {
+    const S = bia(10), sai = (l, v, re) => assert.throws(() => N.luuViec(S, l, null, { ngay: '2026-11-15', ...v }), re);
+    sai('KT', { noi: 'HGD', luot: '' }, /số lượt/); sai('KT', { noi: 'HGD', luot: '3 lượt' }, /chỉ nhập chữ số/); sai('KT', { noi: 'HGD', luot: 1, ngay: '' }, /Chưa nhập ngày/); sai('KT', { noi: 'HGD', luot: 1, ngay: '2999-01-01' }, /tương lai/); sai('VP', { sl: 1 }, /Chưa chọn hình thức/);
+    sai('LT', { noi: 'HGD', ng: 1, den: '2026-11-14' }, /trước ngày đầu/); sai('TIN', { lv: 'tt', sl: 1, gt: 2 }, /nhiều hơn/); sai('KC', { luot: 1, vp: 1, hc: 2 }, /nhiều hơn/); sai('MT', { pl: 'Q22', ng: 2, kq: 'od' }, /ngày giải quyết/); sai('MT', { pl: 'Q22', ng: 2, kq: 'chua', gq: '2026-11-16' }, /Đã giải quyết/); sai('TT', {}, /Chưa nhập số/); assert.equal(S.vc.length, 0);
+  });
+  await thu('sổ công việc: lưu trú nối kỳ trước, tăng, giảm; chốt kỳ rồi ghi muộn thì sang kỳ sau', () => {
+    const S = bia(10), g = (ngay, den, ng, noi = 'HGD') => N.luuViec(S, 'LT', null, { ngay, den, ng, noi }), m = mauBia();
+    g('2026-11-20', '2026-11-22', 2); g('2026-12-08', '2026-12-12', 3); g('2026-12-09', '2027-01-20', 1, 'CB'); g('2026-12-15', '2026-12-16', 4, 'DL');
+    let b = soBC(S, '2026-12'); assert.deepEqual(ba(b, 'I'), [0, 5, 2, 3]); assert.deepEqual(ba(b, 'J'), [0, 1, 0, 1]); assert.deepEqual([b.o.CT12.B76, b.o.CT12.D76], [5, 0]);
+    let c = soBC(S, '2027-01'); assert.deepEqual(ba(c, 'I'), [3, 0, 3, 0]); assert.deepEqual(ba(c, 'J'), [1, 0, 0, 1]); assert.deepEqual(ba(c, 'K'), [0, 4, 4, 0]); assert.deepEqual(ba(soBC(S, '2027-02'), 'J'), [1, 0, 1, 0]);
+    N.chotKy(S, '2026-12', m); const muon = g('2026-12-01', '2026-12-03', 6); assert.equal(muon.ky, '2027-01'); assert.equal(muon.kyR, '2027-01'); assert.deepEqual(ba(soBC(S, '2026-12'), 'I'), [0, 5, 2, 3], 'kỳ đã chốt giữ nguyên số'); assert.deepEqual(ba(soBC(S, '2027-01'), 'I'), [3, 6, 9, 0]);
+    N.datTay(S, '2027-01', 'CT12!I36', 10); assert.deepEqual(ba(soBC(S, '2027-01'), 'I'), [10, 6, 16, 0]); N.datTay(S, '2027-01', 'CT12!I37', 2); assert.deepEqual(soBC(S, '2027-01').lech, [['CT12!I37', 2, 6]]);
+  });
+  await thu('sổ công việc: mâu thuẫn, vụ việc chưa xong tự chuyển kỳ sau, ghi kết quả thì vào đúng kỳ', () => {
+    const S = bia(10), x = N.luuViec(S, 'MT', null, { ngay: '2026-11-20', pl: 'T22', ng: 4, kq: 'chua', kd: true }); N.luuViec(S, 'MT', null, { ngay: '2026-11-25', pl: 'Q22', ng: 2, kq: 'od', bp: 'AA27', gq: '2026-11-26' }); const v = N.luuViec(S, 'VV', null, { ngay: '2026-12-01', lv: 'tt', sl: 1 });
+    let k = soBC(S, '2026-12').o.KV8; assert.deepEqual([k.E22, k.K22, k.N22, k.Q22, k.T22, k.S27, k.U27, k.AA27, k.AE27, k.AK27, k.V14, k.AJ14], [0, 2, 6, 1, 1, 1, 4, 1, 1, 1, 1, 0]);
+    N.luuViec(S, 'MT', x.id, { ...x, kq: 'cod', bp: 'Y27', gq: '2026-12-20' }); N.luuViec(S, 'VV', v.id, { ...v, gq: '2026-12-15' }); k = soBC(S, '2027-01').o.KV8; assert.deepEqual([k.E22, k.H22, k.K22, k.T22, k.Y27, k.AG27, k.AK27, k.V14, k.AJ14], [1, 4, 0, 1, 1, 1, 0, 0, 1]);
+    k = soBC(S, '2026-12').o.KV8; assert.deepEqual([k.AI27, k.AG27, k.AJ14], [1, 0, 0]); k = soBC(S, '2027-02').o.KV8; assert.deepEqual([k.E22, k.T22, k.AG27, k.AJ14], [0, 0, 0, 0]);
+  });
+  await thu('sổ công việc: tổ, đội khai một lần thì tháng nào cũng có, ngừng thì hết', () => {
+    const S = bia(10), x = N.luuViec(S, 'LL', null, { nh: '110', ten: 'Tổ bịa 1', tv: 5, xl: 'S' }); N.luuViec(S, 'LL', null, { nh: '112', ten: 'Tổ bịa 2', tv: 3, ngay: '2026-12-15' }); N.luuViec(S, 'TS', null, { P93: 2, T93: '12,5' });
+    const l = ky => { const b = soBC(S, ky).o; return [b.KV8.M110, b.KV8.P110, b.KV8.S110, b.KV8.M112, b.CT12.P93, b.CT12.T93]; }; assert.deepEqual(l('2026-12'), [1, 5, 5, 0, 2, 12.5]); assert.deepEqual(l('2027-01'), [1, 5, 5, 1, 2, 12.5]); N.luuViec(S, 'LL', x.id, { ...x, nghi: '2026-12-20' }); assert.deepEqual(l('2027-01'), [0, 0, 0, 1, 2, 12.5]); assert.equal(l('2026-12')[0], 1);
+  });
+  await thu('đối tượng theo diện KV8 và cơ sở có điều kiện tự vào báo cáo', () => {
+    const S = bia(40), a = S.p.filter(p => p.tt === 'o'), hs = (p, x) => { p.hs = { tinhTrangDacBiet: 'Tiền án', ...x }; };
+    hs(a[0], { dienKV8: ['G50'] }); hs(a[1], { dienKV8: ['AA54', 'G60'], ngayBatDauQuanLy: '20/11/2026' }); hs(a[2], { dienKV8: ['O60'], tinhTrangDacBiet: 'Diện quản lý nghiệp vụ khác', ngayDuaRaKhoiDienQuanLy: '01/12/2026' }); hs(a[3], { dienKV8: ['O60'], tinhTrangQuanLyHienTai: 'Đã kết thúc' }); hs(a[4], { dienKV8: ['O60'], tinhTrangDacBiet: 'Không' }); hs(a[5], {});
+    let b = soBC(S, '2026-12'); assert.deepEqual(ba(b, 'R'), [1, 1, 0, 2]); assert.deepEqual(ba(b, 'S'), [1, 1, 1, 1]); assert.deepEqual(ba(b, 'T'), [1, 1, 0, 2]); const k = b.o.KV8; assert.deepEqual([k.C50, k.G50, k.AA54, k.A60, k.G60, k.O60], [2, 1, 1, 1, 1, 0]);
+    N.lapBienDong(S, { loai: 'XTT-CHET', ngay: '2026-12-15', chon: [a.slice(0, 2).find(p => p.dien === 'TT' && p.qh !== 'Chủ hộ')?.id || a[0].id], chuMoi: S.p.find(p => p.hoId === a[0].hoId && p.id !== a[0].id && p.tt === 'o')?.id }); b = soBC(S, '2027-01'); assert.deepEqual(ba(b, 'R'), [2, 0, 1, 1]); assert.equal(soBC(S, '2026-12').o.KV8.C50, 2);
+    const T = bia(12), y = T.p.filter(p => p.tt === 'o').slice(0, 3); N.chotKy(T, '2026-12', mauBia()); y.forEach(p => hs(p, { dienKV8: ['G50'] })); assert.deepEqual(ba(soBC(T, '2027-01'), 'R'), [0, 3, 0, 3], 'khai sau khi chốt: kỳ trước giữ số đã chốt, phần thêm vào cột tăng');
+    for (const [ten, nganh, nguoi, x] of [['A', 'Khách sạn, nhà nghỉ', '6'], ['B', 'Karaoke', '4'], ['C', 'Cầm đồ', ''], ['D', 'Dịch vụ bảo vệ', '9'], ['E', 'Massage, xông hơi', '3', { tt: 'nghi' }], ['G', 'Karaoke', '8', { dk: '' }], ['H', 'Karaoke', '1', { tu: '2026-12-20' }]]) N.luuMuc(S, 'cs', null, { ten, dc: '1 Đường Bịa', nganh, nguoi, dk: true, ...x });
+    const c = soBC(S, '2026-12').o.KV8; assert.deepEqual([c.G85, c.J85, c.M85, c.P85, c.S85, c.Y85, c.AA85, c.AD85, c.AH85, c.AK85], [1, 1, 0, 1, 1, 6, 4, 0, 0, 9]); assert.equal(soBC(S, '2027-01').o.KV8.J85, 2);
+  });
+  await thu('sổ công việc: số gõ tay được ưu tiên và có nhắc khi khác sổ, gộp hai máy, xóa, hoàn tác', () => {
+    const S = bia(10), x = N.luuViec(S, 'TIN', null, { ngay: '2026-11-15', lv: 'tt', sl: 7 }); N.datTay(S, '2026-12', 'KV8!K14', 5); let b = soBC(S, '2026-12'); assert.equal(b.o.KV8.K14, 5); assert.deepEqual(b.lech, [['KV8!K14', 5, 7]]); N.datTay(S, '2026-12', 'KV8!K14', null); b = soBC(S, '2026-12'); assert.equal(b.o.KV8.K14, 7); assert.equal(b.nguon['KV8!K14'], 'so'); assert.ok(!N.viecThieu(S, '2026-12', b).includes('TIN'));
+    const T = JSON.parse(JSON.stringify(S)); N.luuViec(T, 'TIN', null, { ngay: '2026-11-16', lv: 'tt', sl: 1 }); let G = N.gop(S, T).S; assert.equal(soBC(G, '2026-12').o.KV8.K14, 8); const lai = N.xoaMuc(T, 'vc', x.id); assert.equal(soBC(T, '2026-12').o.KV8.K14, 1); assert.equal(T.cs.length, S.cs.length); assert.equal(N.gop(S, T).S.vc.length, 1); lai(); assert.equal(soBC(T, '2026-12').o.KV8.K14, 8);
+    N.datTay(S, '2026-11', 'KV8!K14', 9); N.datTay(S, '2026-11', 'CT12!I37', 2); N.luuViec(S, 'LT', null, { ngay: '2026-11-20', den: '2026-11-21', noi: 'HGD', ng: 5 }); b = soBC(S, '2026-11'); assert.deepEqual([b.o.KV8.K14, b.lech.length, b.nguon['KV8!H14'], b.nguon['CT12!I38']], [9, 0, 'nhap', 'nhap'], 'kỳ trước khi dùng sổ giữ số gõ tay'); assert.deepEqual(ba(b, 'I'), [0, 2, 0, 2]); assert.deepEqual(ba(soBC(S, '2026-12'), 'I'), [2, 5, 7, 0], 'nối đúng số gõ tay kỳ trước');
+    const c = N.soanChu(T, soBC(T, '2026-12')); assert.match(c['KV8!A4'], /TTXH: 8 tin/); 
+  });
   if (process.argv[2]) await thu('biểu mẫu: công thức khớp số đếm, chốt kỳ giữ số', async () => {
     const mau = JSON.parse(require('fs').readFileSync(process.argv[2])), S = bia(80); for (let i = 0; i < 60; i++) ngauNhienBD(S, '2026-12-' + (10 + nn(20)));
     N.datTay(S, '2026-12', 'CT12!I37', 9); N.datTay(S, '2026-12', 'CT12!I38', 2); N.datTay(S, '2026-12', 'KV8!G85', 25);

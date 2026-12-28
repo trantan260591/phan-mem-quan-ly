@@ -8,17 +8,18 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 - **Trang chính**: các ô thống kê, ô tìm, nút lọc theo diện, danh sách hộ. Bấm vào hộ để xem từng người, cạnh mỗi người có 👁️ chi tiết, ✏️ sửa, 🗑️ xóa.
 - **Đầu trang**: 💾 sao lưu, 📊 xuất nhập Excel, 📄 báo cáo CT12, KV8, CV777, 🔑 mật khẩu, khuôn mặt, tự khóa, 🔒 khóa ngay.
-- **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🗺️ Bản đồ, 🏪 Cơ sở kinh doanh, 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
+- **Hàng nút dưới ô tìm**: ⚠️ Đối tượng chú ý, 🔍 Đã xác minh (bật tắt để lọc), 🗺️ Bản đồ, 📒 Sổ công việc, 🏪 Cơ sở kinh doanh, 🔄 Biến động, 🧾 Kiểm tra dữ liệu, ⚙️ Cài đặt, 📖 Hướng dẫn.
 
 ## Dùng hằng ngày
 
 1. **Lần đầu trên mỗi máy**: nhập mã kích hoạt, đặt mật khẩu riêng cho máy. Mã kích hoạt không có trong kho này.
 2. **Có thay đổi** (sinh, mất, chuyển đến, chuyển đi, tạm trú, gia hạn, tạm vắng, tách hộ, đổi chủ hộ…): bấm nút **+** rồi chọn Thêm hộ mới, Thêm 1 nhân khẩu hoặc Ghi biến động. Người đi hẳn, qua đời thì bấm 🗑️ và chọn lý do. Ghi nhầm thì vào 🔄 Biến động, mở dòng đó và bấm Hủy biến động này.
 3. **Sửa chỗ ghi sai**: bấm ✏️ cạnh tên người. Địa chỉ, số HSCT sửa ở 🏠 Chi tiết hộ.
-4. **Cuối kỳ**: bấm 📄, xử lý các dòng cảnh báo, bấm vào số tăng, giảm để kiểm tên từng người, nhập các số khác (lưu trú, kiểm tra, vi phạm), 📊 Xuất file, rồi Chốt kỳ.
-5. **Hai máy**: bấm 💾. Tạo file ở máy này, chọn file đó ở máy kia để gộp. Hai máy không tự nối với nhau.
-6. **Đối tượng chú ý, xác minh từ đơn vị khác**: bấm ✏️ ở người đó, cuối biểu mẫu. Tên trường giữ như phần mềm cũ (`p.hs`, `p.xm`). Phần này lưu mã hóa cùng dữ liệu, không ghi vào file Excel xuất ra.
-7. **Quét giấy tờ**: nút **+**, chọn 📷 Quét giấy tờ. Xem mục dưới.
+4. **Làm việc gì thì ghi vào 📒 Sổ công việc** (kiểm tra cư trú, lưu trú, vi phạm, tin, vụ việc, mâu thuẫn, gọi hỏi đối tượng…). Báo cáo tự cộng.
+5. **Cuối kỳ**: trang chính hiện dòng nhắc lập báo cáo. Bấm 📄, xử lý các dòng cảnh báo, xem các mục chưa ghi gì, bấm vào số tăng, giảm để kiểm tên từng người, soạn phần chữ của KV8, 📊 Xuất file, rồi Chốt kỳ.
+6. **Hai máy**: bấm 💾. Tạo file ở máy này, chọn file đó ở máy kia để gộp. Hai máy không tự nối với nhau.
+7. **Đối tượng chú ý, xác minh từ đơn vị khác**: bấm ✏️ ở người đó, cuối biểu mẫu. Tên trường giữ như phần mềm cũ (`p.hs`, `p.xm`). Phần này lưu mã hóa cùng dữ liệu, không ghi vào file Excel xuất ra.
+8. **Quét giấy tờ**: nút **+**, chọn 📷 Quét giấy tờ. Xem mục dưới.
 
 ## Quét giấy tờ
 
@@ -46,6 +47,19 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - Hồ sơ có **Có giá trị đến ngày** thì được nhắc trước theo số ngày đặt ở ⚙️ Cài đặt. Giấy cùng loại nộp lại thì chỉ xét bản mới nhất. Cơ sở **Đã nghỉ** thì thôi nhắc.
 - Danh sách tìm được theo tên, địa chỉ, chủ cơ sở, số giấy tờ; **📊 Xuất Excel** ra hai trang: cơ sở và hồ sơ.
 - Ảnh, tệp đính kèm được mã hóa, cất riêng trên máy và có trong file sao lưu. Tệp đã bỏ được giữ thêm 30 ngày rồi mới xóa hẳn khỏi máy.
+
+## Sổ công việc
+
+- Mở bằng thẻ **📒 Sổ công việc** ở trang chính, nút cùng tên dưới ô tìm, hoặc nút **+** rồi **📒 Ghi việc đã làm**. Mỗi loại việc một dòng, bấm ➕ để ghi, bấm vào dòng để xem, sửa, xóa.
+- **Ghi theo ngày, tự vào đúng kỳ.** Kỳ đã chốt thì việc ghi muộn tính vào kỳ đang mở sớm nhất, giống biến động.
+- **Theo dõi đến khi xong**: thông báo lưu trú (nối kỳ trước, tăng, giảm), mâu thuẫn, vụ việc. Chưa xong thì tự chuyển sang kỳ sau; giải quyết xong thì mở dòng đó ghi ngày và kết quả.
+- **Khai một lần, kỳ nào cũng lấy lại**: tổ, đội bảo vệ an ninh; đơn vị được trang bị vũ khí; tủ, máy tính, nơi lưu hồ sơ.
+- **Đối tượng quản lý** không ghi ở sổ mà chọn **Diện quản lý theo biểu KV8** trong hồ sơ của người đó (✏️, Tình trạng đặc biệt). Ngày bắt đầu để trống là đã quản lý từ trước. Người chết, chuyển đi thì tự giảm.
+- **Cơ sở có điều kiện** lấy từ 🏪, cơ sở có đánh dấu *Ngành nghề kinh doanh có điều kiện*. Nhóm lưu trú, karaoke, massage, cầm đồ, khác xét theo chữ ở ô ngành nghề.
+- **Số gõ tay ở Nhập số khác luôn được ưu tiên.** Khác với sổ thì báo cáo nhắc và có nút **Dùng số của sổ**. Loại việc chưa từng ghi sổ thì ô của nó vẫn như trước: chờ gõ tay hoặc lấy lại kỳ trước.
+- **Còn phải gõ tay**: tổng số đối tượng truy nã (CT12) và 8 ô riêng của CV777. Mục sưu tra, nghiệp vụ cơ bản của KV8 phần mềm không lưu.
+- **Soạn nháp** viết phần chữ I, II của KV8 từ số đã ghi. Chỉ là nháp, cán bộ phải đọc và sửa.
+- Bảng `VIEC` trong `nguon/loi.js` khai từng loại việc: các ô nhập và ô nào của biểu được cộng. Thêm loại việc thì thêm vào bảng này, thêm dòng tổng ở `GOM` trong `giao-dien.js`.
 
 ## Soát địa bàn
 
@@ -103,7 +117,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 
 | Tệp | Việc |
 |---|---|
-| `nguon/loi.js` | Ngày tháng, địa bàn, biến động, báo cáo, kiểm tra dữ liệu, gộp máy, mã hóa |
+| `nguon/loi.js` | Ngày tháng, địa bàn, biến động, sổ công việc, báo cáo, kiểm tra dữ liệu, gộp máy, mã hóa |
 | `nguon/xlsx.js` | Đọc, ghi Excel; điền mẫu CT12, KV8, CV777 |
 | `nguon/nhap.js` | Đọc file quản lý của khu phố hoặc danh sách bất kỳ, so với dữ liệu đang có |
 | `nguon/kho.js` | Cất dữ liệu đã mã hóa trên máy, mở khóa, chờ khi sai mật khẩu, sao lưu. iPhone hay ngắt kho khi trang chạy nền nên mọi lệnh đi qua `viec()` để tự mở lại, ghi hỏng thì tự ghi lại |

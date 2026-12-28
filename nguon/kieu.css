@@ -328,3 +328,15 @@ table.sl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .hc-nho{width:44px;height:44px;object-fit:cover;object-position:top;border-radius:6px;vertical-align:middle;border:1px solid var(--vien)}
 .hc-xem{display:grid;gap:10px;justify-items:center;align-content:start} .hc-xem img{max-width:100%;border:1px solid var(--vien);border-radius:6px}
 #ds-cs .dem,.ds .d .ten{overflow-wrap:anywhere}
+/* Sổ công việc */
+.bao-bc{background:var(--nennhac);border-color:#f0d9a8;color:var(--nhac)}
+.ds .viec-d{padding:0 10px 0 0;gap:8px}
+.viec-d>button:first-child{display:grid;gap:2px;text-align:left;padding:11px 0 11px 14px;width:100%}
+.viec-d .p{overflow-wrap:anywhere}
+.viec-d .p.co{color:var(--tot);font-weight:600}
+.viec-d .btn-sm{width:40px;height:40px}
+.so-viec .ds{border:0;border-radius:0}
+@media (hover:hover){.viec-d>button:first-child:hover .ten{text-decoration:underline}}
+.thieu summary{cursor:pointer}
+.thieu p{margin:8px 0}
+.thieu .chip{text-align:left}
