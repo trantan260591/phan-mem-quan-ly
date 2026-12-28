@@ -2,23 +2,33 @@
 (function (goc) {
 'use strict';
 const N = goc.NK, TEN = 'nhan-ho-khau';
-let db = null, khoa = null, hen = null, dangGhi = null, layS = null, bao = () => {};
-const mo = () => db ? Promise.resolve(db) : new Promise((ok, loi) => {
-  const r = indexedDB.open(TEN, 1);
+let db = null, dangMo = null, khoa = null, hen = null, dangGhi = null, choGhi = null, hongGhi = false, layS = null, bao = () => {};
+const quen = d => { if (db === d) db = null; }, nghi = ms => new Promise(ok => setTimeout(ok, ms));
+const mo = () => db ? Promise.resolve(db) : dangMo || (dangMo = new Promise((ok, loi) => {
+  const r = indexedDB.open(TEN, 1); let het = 0; const c = setTimeout(() => { het = 1; loi(new Error('Mở kho quá lâu')); }, 6000);
   r.onupgradeneeded = () => r.result.createObjectStore('k');
-  r.onsuccess = () => ok(db = r.result); r.onerror = () => loi(r.error);
-});
-const viec = async (kieu, f) => { const d = await mo(); return new Promise((ok, loi) => { const t = d.transaction('k', kieu), r = f(t.objectStore('k')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => loi(t.error); }); };
+  r.onsuccess = () => { const d = r.result; clearTimeout(c); if (het) return d.close(); d.onclose = () => quen(d); ok(db = d); }; r.onerror = () => { clearTimeout(c); loi(r.error); };
+}).finally(() => { dangMo = null; }));
+/* iPhone hay ngắt kho khi trang chạy nền: lần dùng sau báo "database connection is closing". Gặp lỗi thì mở lại kho rồi làm lại; f chỉ gồm lệnh đọc, ghi, xóa theo khóa nên làm lại vẫn ra cùng kết quả */
+async function viec(kieu, f, lan) {
+  let d;
+  try { d = await mo(); return await new Promise((ok, loi) => { const t = d.transaction('k', kieu); let r; t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = e => loi(t.error || e.target.error || new Error('Kho bị ngắt giữa chừng')); r = f(t.objectStore('k')); }); } catch (e) {
+    if (e.name === 'QuotaExceededError') throw e; if (d) { quen(d); d.close(); }
+    if (lan === 3) throw Object.assign(new Error('Máy chưa cho mở kho dữ liệu. Chờ vài giây rồi thử lại'), { cause: e });
+    await nghi(100 * 3 ** (lan || 0)); return viec(kieu, f, (lan || 0) + 1);
+  }
+}
 const doc = k => viec('readonly', s => s.get(k)), cat = (k, v) => viec('readwrite', s => s.put(v, k)), xoa = k => viec('readwrite', s => s.delete(k)), dsKhoa = () => viec('readonly', s => s.getAllKeys());
 
 /* Nhập sai nhiều lần thì phải chờ, lâu dần từ 30 giây đến 15 phút */
 const CHO_MAX = 9e5;
 async function thuMK(mk) {
   const s = (await doc('sai')) || { n: 0, den: 0 }, con = Math.min(s.den - Date.now(), CHO_MAX); if (con > 0) { const g = Math.ceil(con / 1000); throw new Error(`Nhập sai nhiều lần. Chờ ${g > 90 ? Math.ceil(g / 60) + ' phút' : g + ' giây'} rồi thử lại`); }
-  let k; try { k = await N.moKhoa(await doc('boc'), mk); } catch (e) { const n = s.n + 1; await cat('sai', { n, den: n >= 5 ? Date.now() + Math.min(CHO_MAX, 3e4 * 2 ** (n - 5)) : 0 }); throw new Error(n === 4 ? 'Mật khẩu không đúng. Sai một lần nữa sẽ phải chờ' : 'Mật khẩu không đúng'); }
+  const boc = await doc('boc'); let k; try { k = await N.moKhoa(boc, mk); } catch (e) { const n = s.n + 1; await cat('sai', { n, den: n >= 5 ? Date.now() + Math.min(CHO_MAX, 3e4 * 2 ** (n - 5)) : 0 }); throw new Error(n === 4 ? 'Mật khẩu không đúng. Sai một lần nữa sẽ phải chờ' : 'Mật khẩu không đúng'); }
   if (s.n) await xoa('sai'); return k;
 }
 async function moVoi(k) {
+  if (choGhi) { await KHO.ghiNgay(); if (choGhi) throw new Error('Còn thay đổi chưa ghi được vào máy. Chờ vài giây rồi mở lại, đừng đóng trang này'); }
   khoa = k; const dl = await doc('dl'), mau = await N.moGoi(khoa, await doc('mau'));
   let S; try { S = await N.moGoi(khoa, dl); } catch (e) { for (const b of (await KHO.banTuDong()).reverse()) { try { S = await N.moGoi(khoa, await doc(b)); break; } catch (_) { /* thử bản cũ hơn */ } } if (!S) throw new Error('Dữ liệu trên máy bị hỏng. Hãy khôi phục từ file sao lưu'); }
   return { S, mau };
@@ -38,9 +48,9 @@ const KHO = {
   coDuLieu: async () => !!(await doc('boc')),
   /* Tạo mới trên máy này với mật khẩu mk */
   async khoiTao(mk, S, mau) {
-    const t = await N.taoKhoa(mk); khoa = t.khoa;
-    const dl = await N.dongGoi(khoa, S), m = await N.dongGoi(khoa, mau), d = await mo();
-    await new Promise((ok, loi) => { const g = d.transaction('k', 'readwrite'), s = g.objectStore('k'); s.clear(); s.put(t.boc, 'boc'); s.put(dl, 'dl'); s.put(m, 'mau'); s.put({ tao: Date.now() }, 'tt'); g.oncomplete = ok; g.onerror = g.onabort = () => loi(g.error); });
+    const t = await N.taoKhoa(mk), dl = await N.dongGoi(t.khoa, S), m = await N.dongGoi(t.khoa, mau);
+    clearTimeout(hen); hen = null; while (dangGhi) await dangGhi.catch(() => {}); choGhi = null;
+    await viec('readwrite', s => { s.clear(); s.put(t.boc, 'boc'); s.put(dl, 'dl'); s.put(m, 'mau'); s.put({ tao: Date.now() }, 'tt'); }); khoa = t.khoa;
   },
   async mo(mk) { return moVoi(await thuMK(mk)); },
   /* Mở khóa bằng khuôn mặt, vân tay: một bản khóa dữ liệu thứ hai, bọc bằng khóa rút từ bí mật của máy (xem sinh-hoc.js) */
@@ -52,18 +62,18 @@ const KHO = {
   theo(f, g) { layS = f; bao = g; },
   /* Ghi có chờ gộp: nhiều thay đổi sát nhau chỉ ghi một lần */
   luu(ngay) { clearTimeout(hen); hen = setTimeout(() => KHO.ghiNgay(), ngay ? 0 : 350); },
+  /* Bản đã mã hóa nằm ở choGhi tới khi ghi xong. Ghi hỏng thì thử lại sau vài giây, kể cả khi phần mềm đã khóa */
   async ghiNgay() {
-    clearTimeout(hen); hen = null; if (!khoa || !layS) return; const S = layS(); if (!S) return;
+    clearTimeout(hen); hen = null; if (!choGhi && !(khoa && layS && layS())) return;
     while (dangGhi) await dangGhi.catch(() => {});
-    const k = khoa;
     dangGhi = (async () => {
-      const g = await N.dongGoi(k, S), hn = 'ban:' + N.homNay();
+      const S = khoa && layS && layS(); if (S) choGhi = await N.dongGoi(khoa, S); const g = choGhi, hn = 'ban:' + N.homNay(); if (!g) return;
       if (!(await doc(hn))) { const cu = await doc('dl'); if (cu) await cat(hn, cu); const ds = await KHO.banTuDong(); for (const b of ds.slice(0, -5)) await xoa(b); }
-      await cat('dl', g);
+      await cat('dl', g); choGhi = null;
     })();
-    try { await dangGhi; } catch (e) { bao(e); } finally { dangGhi = null; }
+    try { await dangGhi; if (hongGhi) { hongGhi = false; bao(null); } } catch (e) { hongGhi = true; if (!hen) hen = setTimeout(() => KHO.ghiNgay(), e.name === 'QuotaExceededError' ? 3e4 : 4000); bao(e); } finally { dangGhi = null; }
   },
-  conCho: () => !!hen || !!dangGhi,
+  conCho: () => !!hen || !!dangGhi || !!choGhi,
   banTuDong: async () => (await dsKhoa()).filter(k => String(k).startsWith('ban:')).sort(),
   docBan: async k => N.moGoi(khoa, await doc(k)),
   doiMatKhau: async mk => cat('boc', await N.bocKhoa(khoa, mk)),
@@ -101,7 +111,7 @@ const KHO = {
     const k = await N.khoaTu(N.chuanMa(ma), N.tuB64(goi.muoi), goi.vong);
     try { return await N.moGoi(k, { iv: N.tuB64(goi.iv), ct: N.tuB64(goi.ct) }); } catch (e) { throw new Error('Mã kích hoạt không đúng. Kiểm tra lại từng ký tự'); }
   },
-  async xoaHet() { khoa = null; clearTimeout(hen); hen = null; if (db) { db.close(); db = null; } await new Promise((ok, loi) => { const r = indexedDB.deleteDatabase(TEN); r.onsuccess = ok; r.onerror = () => loi(r.error); r.onblocked = ok; }); },
+  async xoaHet() { khoa = null; clearTimeout(hen); hen = null; while (dangGhi) await dangGhi.catch(() => {}); clearTimeout(hen); hen = choGhi = null; hongGhi = false; if (db) { db.close(); db = null; } await new Promise((ok, loi) => { const r = indexedDB.deleteDatabase(TEN); r.onsuccess = ok; r.onerror = () => loi(r.error); r.onblocked = ok; }); },
 };
 goc.KHO = KHO;
 })(globalThis);

@@ -105,7 +105,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 | `nguon/loi.js` | Ngày tháng, địa bàn, biến động, báo cáo, kiểm tra dữ liệu, gộp máy, mã hóa |
 | `nguon/xlsx.js` | Đọc, ghi Excel; điền mẫu CT12, KV8, CV777 |
 | `nguon/nhap.js` | Đọc file quản lý của khu phố hoặc danh sách bất kỳ, so với dữ liệu đang có |
-| `nguon/kho.js` | Cất dữ liệu đã mã hóa trên máy, mở khóa, chờ khi sai mật khẩu, sao lưu |
+| `nguon/kho.js` | Cất dữ liệu đã mã hóa trên máy, mở khóa, chờ khi sai mật khẩu, sao lưu. iPhone hay ngắt kho khi trang chạy nền nên mọi lệnh đi qua `viec()` để tự mở lại, ghi hỏng thì tự ghi lại |
 | `nguon/sinh-hoc.js` | Hỏi khuôn mặt, vân tay của máy và rút khóa từ bí mật máy trả về |
 | `nguon/ban-do.js` | Mở gói bản đồ và vẽ lên màn hình; phần tra số nhà nằm trong `loi.js` (`traNha`) |
 | `nguon/boc-tin.js` | Tách họ tên, ngày sinh, số định danh, địa chỉ… từ mã QR hoặc từ chữ |

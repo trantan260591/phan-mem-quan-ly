@@ -29,7 +29,9 @@ function nhac(chu, nut, lam, loi, giu) {
   if (nut) d.querySelector('button').onclick = () => { d.remove(); lam(); };
   $('#bao').replaceChildren(d); if (!giu) setTimeout(() => d.remove(), nut ? 9000 : loi ? 7000 : 3600);
 }
-const loi = e => { console.error(e); nhac(e.message || String(e), '', null, 1); };
+/* Lỗi do phần mềm tự báo đã là tiếng Việt; lỗi của trình duyệt là tiếng Anh thì đổi ra câu dễ hiểu, giữ mã lỗi để tìm chỗ sửa */
+const chuLoi = e => { const t = String(e?.message || e); return e?.name === 'QuotaExceededError' ? 'Máy hết chỗ trống, chưa lưu được. Hãy xóa bớt ảnh, ứng dụng không dùng rồi thử lại' : /[À-ỹ]/.test(t) ? t : `Máy gặp trục trặc nên chưa làm xong. Hãy thử lại, nếu vẫn vậy thì chụp màn hình này để báo sửa (mã lỗi: ${e?.name || ''} ${t.slice(0, 120)})`; };
+const loi = e => { console.error(e); nhac(chuLoi(e), '', null, 1); };
 
 /* ───── Tấm trượt, có nút Quay lại của điện thoại ───── */
 function moLop(ve, dl, lopCss) {
@@ -771,7 +773,7 @@ const quetTren = () => { for (let i = lop.length - 1; i >= 0; i--) if (lop[i].ve
 async function chayQuet(l, viec) {
   const d = l.dl, lan = d.lan = (d.lan || 0) + 1, con = () => lop.includes(l) && d.lan === lan; giuQuet(l); d.loi = ''; d.vuaThem = 0; const bao_ = (chu, pt) => { if (!con()) return; khoaLuc = Date.now(); if (!d.dang) { d.dang = { chu, pt }; return veLop(l); } d.dang = { chu, pt }; const i = $('.q-chay i', l.el), t = $('.hd .phu', l.el); if (i) i.style.width = Math.max(4, pt) + '%'; if (t) t.textContent = chu; };
   bao_('Đang mở bộ đọc', 4); await new Promise(r => setTimeout(r, 30)); let loi_ = '';
-  try { await viec(bao_, con); } catch (e) { loi_ = e.message || String(e); if (con()) console.warn(e); } if (!con()) return; d.dang = null; if (d.trang.length) xepQuet(d); else d.loi = loi_; veLop(l); if (loi_ && d.trang.length) nhac(loi_, '', null, 1);
+  try { await viec(bao_, con); } catch (e) { loi_ = chuLoi(e); if (con()) console.warn(e); } if (!con()) return; d.dang = null; if (d.trang.length) xepQuet(d); else d.loi = loi_; veLop(l); if (loi_ && d.trang.length) nhac(loi_, '', null, 1);
 }
 /* Đưa người quét được vào biểu mẫu ghi biến động: nơi thường trú và thời hạn dùng chung nằm ở phần trên của biểu mẫu */
 function vaoBD(d, q, i) {
@@ -954,7 +956,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { khoaLuc = Date.now(); if (e.key === 'Escape' && lop.length && !lop[lop.length - 1].dl.khongTat) dongLop(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('td[data-a],label.nut,[role=button]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('input', e => { khoaLuc = Date.now(); const k = e.target.dataset?.i; if (NHAPO[k]) NHAPO[k](e.target, e); });
 document.addEventListener('change', e => { const k = e.target.dataset?.i; if (DOI[k]) try { DOI[k](e.target)?.catch?.(loi); } catch (x) { loi(x); } });
-document.addEventListener('submit', async e => { e.preventDefault(); const f = e.target, k = f.dataset.f, n = $$('button', f).concat($$(`button[form="${f.id}"]`)).filter(b => !b.dataset.a); if (!FORM[k] || f.dang) return; f.dang = 1; n.forEach(b => b.disabled = true); const v = $('.vach', f); if (v) v.hidden = false; try { await FORM[k](docForm(f), lop[lop.length - 1], f); } catch (x) { const o = $('.loi', f); if (o) { o.textContent = x.message; o.hidden = false; } else loi(x); } finally { f.dang = 0; n.forEach(b => b.disabled = false); if (v) v.hidden = true; } });
+document.addEventListener('submit', async e => { e.preventDefault(); const f = e.target, k = f.dataset.f, n = $$('button', f).concat($$(`button[form="${f.id}"]`)).filter(b => !b.dataset.a); if (!FORM[k] || f.dang) return; f.dang = 1; n.forEach(b => b.disabled = true); const v = $('.vach', f); if (v) v.hidden = false; try { await FORM[k](docForm(f), lop[lop.length - 1], f); } catch (x) { const o = $('.loi', f); if (o) { console.error(x); o.textContent = chuLoi(x); o.hidden = false; } else loi(x); } finally { f.dang = 0; n.forEach(b => b.disabled = false); if (v) v.hidden = true; } });
 document.addEventListener('toggle', e => { if (e.target.matches?.('details[data-k]') && e.target.open) V.moNhom = e.target.dataset.k; }, true);
 
 /* ───────── Khóa, mở ───────── */
@@ -980,8 +982,8 @@ const bia = (tieu, phu, than, chu) => `<div class="man-khoa"><div class="lock-bo
 const CHU_MH = '🔐 Toàn bộ dữ liệu được mã hóa thật bằng AES-256-GCM, khóa suy ra từ mật khẩu của bạn qua PBKDF2 (600.000 vòng lặp). Quên mật khẩu thì không ai mở được dữ liệu trên máy này. Hãy ghi nhớ hoặc cất mật khẩu ở nơi an toàn.';
 const CHU_LUU = '💾 Dữ liệu lưu ngay trên trình duyệt của máy này, không cần mạng. Dùng nút 💾 ở đầu trang để chuyển dữ liệu sang máy khác.';
 async function manKhoa(kieu) {
-  let co, sh; const hong = (t, p) => { app.innerHTML = bia('Không mở được phần mềm ở đây', '', `<div class="bao x" style="text-align:left"><b>${t}</b><span>${p}</span></div>`); };
-  try { co = await KHO.coDuLieu(); sh = co && await KHO.coSH(); } catch (e) { return hong('Trình duyệt không cho lưu dữ liệu', 'Hãy tắt chế độ ẩn danh, hoặc lưu file về máy rồi mở bằng Chrome, Edge, Safari bản mới.'); }
+  let co, sh; const hong = (t, p, nut) => { app.innerHTML = bia('Không mở được phần mềm ở đây', '', `<div class="bao x" style="text-align:left"><b>${t}</b><span>${p}</span></div>${nut || ''}`); };
+  try { co = await KHO.coDuLieu(); sh = co && await KHO.coSH(); } catch (e) { console.warn(e.cause || e); return hong('Chưa mở được kho dữ liệu trên máy', 'Bấm Thử lại. Nếu vẫn vậy thì kiểm tra trang có đang mở ở chế độ riêng tư, ẩn danh không, hoặc cập nhật trình duyệt.', '<button class="nut chinh rong-het" data-a="dungMa" style="margin-top:12px">Thử lại</button>'); }
   if (!goc_()) return hong('Trình duyệt quá cũ', 'Cần Chrome 103, Edge 103, Safari 16.4 trở lên. Hãy cập nhật trình duyệt.');
   const dangChay = '<div class="vach" hidden><i></i></div><div class="bao x loi" hidden role="alert"></div>';
   if (kieu === 'file' || (!co && !goi())) app.innerHTML = bia('Nhập từ bản sao lưu', 'Chọn file sao lưu lấy từ nút 💾 ở máy đang dùng phần mềm để đồng bộ dữ liệu sang máy này.', `<form data-f="nhanFile"><label class="nut" tabindex="0">📂 Chọn file sao lưu<input type="file" hidden data-i="chonTep"></label><p class="nho mo ten-tep"></p>${oMK('mkf', 'Mật khẩu của máy đã tạo file', 'current-password')}${dangChay}<button class="nut chinh">⇄ Đồng bộ vào máy này</button>${co || goi() ? `<button type="button" class="lock-link" data-a="dungMa">← Quay lại ${co ? 'nhập mật khẩu' : 'nhập mã kích hoạt'}</button>` : ''}</form>`);
@@ -1005,12 +1007,12 @@ DOI.khoaRoi = async e => { KM.roi = e.checked; await KHO.datTt({ khoaRoi: e.chec
 /* Mở khóa bằng khuôn mặt. `tu`: phần mềm tự hỏi lúc mở lên, không được thì im lặng chờ người dùng bấm */
 async function moMat(tu) {
   const b = await KHO.coSH(), o = $('.loi', app); if (!b || S) return; if (o) o.hidden = true;
-  try { const kk = await SH.hoi(b.id, b.muoi); if (!S) vao(await KHO.moSH(kk)); } catch (e) { if (S || e.dung || (tu && e.huy)) return; const x = $('.loi', app); if (x) { x.textContent = e.message; x.hidden = false; } else loi(e); }
+  try { const kk = await SH.hoi(b.id, b.muoi); if (!S) vao(await KHO.moSH(kk)); } catch (e) { if (S || e.dung || (tu && e.huy)) return; const x = $('.loi', app); if (x) { x.textContent = chuLoi(e); x.hidden = false; } else loi(e); }
 }
 HD.dungFile = () => { manKhoa('file'); }; HD.dungMa = () => { manKhoa(); };
 HD.quenMK = async () => { if (!await hoi('Xóa dữ liệu trên máy này?', 'Mọi thay đổi chưa sao lưu sẽ mất và không lấy lại được.', 'Xóa', 1)) return; await xoaMayNay(); setTimeout(() => manKhoa(), 80); };
 const xoaMayNay = async () => { const b = await KHO.coSH().catch(() => 0); SH.dung(); await KHO.xoaHet(); if (b) SH.bo(b.id); };
-KHO.theo(() => S, e => nhac('Chưa lưu được: ' + (e.name === 'QuotaExceededError' ? 'máy hết chỗ trống' : e.message), '', null, 1));
+KHO.theo(() => S, e => { if (!e) return nhac('Đã ghi xong các thay đổi vào máy'); console.warn(e.cause || e); nhac(e.name === 'QuotaExceededError' ? 'Chưa lưu được vì máy hết chỗ trống. Hãy xóa bớt ảnh, ứng dụng không dùng, đừng đóng trang này' : 'Chưa lưu được thay đổi vừa rồi, phần mềm đang tự thử lại. Đừng đóng trang này', '', null, 1); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S && KM.roi && Date.now() > mienRoi && !SH.dangChay()) { hoiLai = 1; khoaMay(); } else KHO.ghiNgay(); } else { hetMien(); quayLai(); if (S && Date.now() - khoaLuc > S.cd.khoaSau * 6e4) khoaMay(); } });
 addEventListener('pagehide', () => KHO.ghiNgay());
 addEventListener('beforeunload', e => { if (KHO.conCho()) { KHO.ghiNgay(); e.preventDefault(); } });
@@ -1035,5 +1037,5 @@ async function chay() {
   await manKhoa(); if (await KHO.coSH().catch(() => 0)) moMat(1);
   if ('serviceWorker' in navigator && location.protocol === 'https:') canhBanMoi();
 }
-chay().catch(e => { app.innerHTML = bia('Không mở được phần mềm', h(e.message), ''); });
+chay().catch(e => { app.innerHTML = bia('Không mở được phần mềm', h(chuLoi(e)), ''); });
 })();
