@@ -75,6 +75,7 @@ Giao diện làm theo phần mềm cũ của người dùng (màu xanh than, th�
 - **Mật khẩu**: bắt buộc trên mỗi máy, ít nhất 8 ký tự. Sai 5 lần thì chờ 30 giây, mỗi lần sai tiếp chờ gấp đôi, lâu nhất 15 phút. Mở được thì đếm lại từ đầu.
 - **Khuôn mặt, vân tay**: bật ở 🔑, theo ba bước (nhập mật khẩu, đăng ký với máy, quét thử). Mật khẩu luôn dùng được.
   - Dùng chức năng khóa đăng nhập của máy (WebAuthn, phần mở rộng PRF). Máy nhận ra chủ thì trả về một bí mật; bí mật đó mở bản khóa dữ liệu thứ hai (`sh` trong kho trên máy). Không có bí mật thì dữ liệu vẫn là mã hóa, nên đây là khóa thật, không chỉ là màn hình che.
+  - iPhone cần iOS 18 trở lên, bật Mật khẩu trong iCloud và xác thực hai yếu tố, và lưu mã khóa vào Mật khẩu của Apple. Cài không được thì lỗi nằm lại trong tấm kèm mã lỗi để chụp gửi. Trên iPhone, Safari và biểu tượng ngoài màn hình chính là hai nơi lưu riêng nên phải bật riêng.
   - Máy không trả được bí mật thì phần mềm không cho bật. Giữ đúng nguyên tắc này khi sửa.
   - Phần mềm không chụp, không lưu khuôn mặt. Người biết mã PIN mở màn hình máy cũng mở được.
   - Chỉ chạy khi mở từ trang web (https). Mở từ tệp tải về hoặc mở trong Zalo, Facebook thì dùng mật khẩu.
